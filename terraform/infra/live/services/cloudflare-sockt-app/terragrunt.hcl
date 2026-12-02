@@ -92,7 +92,14 @@ resource "cloudflare_dns_record" "site" {
 
 # Proves ownership of sockt.app to Google Search Console, which Google requires
 # before it verifies the Sockt OAuth consent screen branding (Google Cloud
-# project sockt-516508). The token is public by design.
+# project sockt-516508). The token is public by design. It was added in the
+# dashboard first on 2026-12-02 (owner's call, to verify sooner), so it is
+# adopted here with an import block.
+import {
+  to = cloudflare_dns_record.google_site_verification
+  id = "$${local.zone_id}/95e56d65e2925e9180bc5874a2f51390"
+}
+
 resource "cloudflare_dns_record" "google_site_verification" {
   zone_id = local.zone_id
   name    = local.domain
