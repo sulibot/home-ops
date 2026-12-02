@@ -17,8 +17,9 @@ include "root" {
 # studio.sockt.app stays with services/cloudflare-studio-redirect, which also
 # owns the zone's dynamic-redirect entrypoint.
 #
-# TOKEN: the sops API token needs "Zone > DNS: Edit" and "Zone > Workers Routes:
-# Edit" on sockt.app. If sockt.app is not in its zone list yet (see
+# TOKEN: the sops API token needs "Zone > DNS: Edit", "Zone > Workers Routes:
+# Edit", "Zone > Zone Settings: Edit" and "Zone > Email Routing Rules: Edit" on
+# sockt.app (the last two for privacy@sockt.app and Email to Sockt, below). If sockt.app is not in its zone list yet (see
 # cloudflare-studio-redirect), add it before applying.
 #
 # Runbook: docs/runbooks/sockt-web.md
@@ -69,6 +70,11 @@ locals {
   hostnames = toset([local.domain, "www.$${local.domain}"])
   # Keep aligned with wrangler.jsonc in sulibot/todo.
   worker = "sockt-web"
+  # Email to Sockt: the Email Worker in sulibot/todo inbound/wrangler.jsonc. Set
+  # inbound_live to true only after that Worker is deployed: Cloudflare refuses
+  # a catch-all that hands mail to a missing Worker.
+  inbound_worker = "sockt-inbound"
+  inbound_live   = false
 }
 
 # A Worker route needs a proxied DNS record to attach to. TEST-NET-1 is never
@@ -90,6 +96,26 @@ resource "cloudflare_dns_record" "site" {
   comment = "Sockt web app Worker. Managed by terragrunt: services/cloudflare-sockt-app."
 }
 
+# Proves ownership of sockt.app to Google Search Console, which Google requires
+# before it verifies the Sockt OAuth consent screen branding (Google Cloud
+# project sockt-516508). The token is public by design. It was added in the
+# dashboard first on 2026-12-02 (owner's call, to verify sooner), so it is
+# adopted here with an import block.
+import {
+  to = cloudflare_dns_record.google_site_verification
+  id = "$${local.zone_id}/95e56d65e2925e9180bc5874a2f51390"
+}
+
+resource "cloudflare_dns_record" "google_site_verification" {
+  zone_id = local.zone_id
+  name    = local.domain
+  type    = "TXT"
+  content = "google-site-verification=7-6PxFvEHbCy-goql74bkXb4IbZYK6YFtHO_G2JEzuI"
+  ttl     = 1
+  # Cloudflare caps record comments at 100 characters.
+  comment = "Google Search Console domain verification for the Sockt OAuth brand check (2026-12-02)"
+}
+
 resource "cloudflare_workers_route" "site" {
   for_each = local.hostnames
 
@@ -98,6 +124,62 @@ resource "cloudflare_workers_route" "site" {
   script  = local.worker
 
   depends_on = [cloudflare_dns_record.site]
+}
+
+# ---------------------------------------------------------------------------
+# privacy@sockt.app
+# ---------------------------------------------------------------------------
+
+# The privacy policy (sockt.app/privacy) and Google's OAuth review give
+# privacy@sockt.app as the contact, so it has to arrive somewhere. Cloudflare
+# Email Routing receives it: enabling it on the zone adds Cloudflare's MX
+# records and the apex SPF record (Cloudflare manages those, not this file).
+# Sockt does not send from the apex: sign-in codes go out through Resend.
+resource "cloudflare_email_routing_dns" "inbound" {
+  zone_id = local.zone_id
+  name    = local.domain
+}
+
+# Forwards to the address already verified on the account for sulibot.com's
+# DMARC reports (services/cloudflare-email-dns). Cloudflare verifies a
+# destination by an emailed link, so destinations are not managed here.
+resource "cloudflare_email_routing_rule" "privacy" {
+  zone_id = local.zone_id
+  name    = "Sockt privacy contact"
+  enabled = true
+
+  matchers = [{
+    type  = "literal"
+    field = "to"
+    value = "privacy@$${local.domain}"
+  }]
+
+  actions = [{
+    type  = "forward"
+    value = ["sulibot@gmail.com"]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.inbound]
+}
+
+# Email to Sockt: every address not matched by a rule above (privacy@) goes to
+# the Email Worker, which takes add-<token>@sockt.app and bounces the rest.
+resource "cloudflare_email_routing_catch_all" "inbound" {
+  count   = local.inbound_live ? 1 : 0
+  zone_id = local.zone_id
+  name    = "Email to Sockt"
+  enabled = true
+
+  matchers = [{
+    type = "all"
+  }]
+
+  actions = [{
+    type  = "worker"
+    value = [local.inbound_worker]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.inbound]
 }
 
 output "hostnames" {
