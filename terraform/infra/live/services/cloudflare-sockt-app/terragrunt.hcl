@@ -90,6 +90,19 @@ resource "cloudflare_dns_record" "site" {
   comment = "Sockt web app Worker. Managed by terragrunt: services/cloudflare-sockt-app."
 }
 
+# Proves ownership of sockt.app to Google Search Console, which Google requires
+# before it verifies the Sockt OAuth consent screen branding (Google Cloud
+# project sockt-516508). The token is public by design.
+resource "cloudflare_dns_record" "google_site_verification" {
+  zone_id = local.zone_id
+  name    = local.domain
+  type    = "TXT"
+  content = "google-site-verification=7-6PxFvEHbCy-goql74bkXb4IbZYK6YFtHO_G2JEzuI"
+  ttl     = 1
+  # Cloudflare caps record comments at 100 characters.
+  comment = "Google Search Console domain verification for the Sockt OAuth brand check (2026-12-02)"
+}
+
 resource "cloudflare_workers_route" "site" {
   for_each = local.hostnames
 
