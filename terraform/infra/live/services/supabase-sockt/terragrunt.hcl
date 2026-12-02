@@ -32,10 +32,11 @@ include "root" {
 # also in sops as `sockt_google_client_secret`, this unit leaves the Google
 # provider exactly as the dashboard has it; once it is in sops, this unit owns it.
 #
-# MAIL: no custom SMTP yet, so Supabase's built-in sender handles auth mail, and
-# it only reaches the organisation's own members. Sign-in is Google for now. An
-# email link for everyone needs a verified sockt.app sender (for example in
-# Resend, as Podium and Plumb use) and smtp_* settings here.
+# MAIL: sign-in by email is a six-digit code (the app asks for it; a code works
+# where a link would open the wrong browser, such as an installed app). It goes
+# out through Resend with the key and verified sulibot.com sender that Plumb and
+# Podium use (`plumb_smtp_password`, `plumb_smtp_sender`), named "Sockt". A
+# sockt.app sender needs that domain verified in Resend first.
 #
 # Runbook: docs/runbooks/sockt-web.md
 
@@ -85,6 +86,15 @@ locals {
   google_client_id     = "731195895468-5m83s2hn3ne29jev7bfif1p9ebiam4et.apps.googleusercontent.com"
   google_client_secret = try(data.sops_file.secrets.data["sockt_google_client_secret"], null)
 
+  # The sign-in code mail: one sentence, the code, no images, no link.
+  code_mail = <<-HTML
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2328;max-width:480px">
+      <p style="margin:0 0 16px">Your Sockt sign-in code:</p>
+      <p style="margin:0 0 24px;font-size:32px;font-weight:600;letter-spacing:6px">{{ .Token }}</p>
+      <p style="margin:0;color:#59636e;font-size:14px">It works for 10 minutes. If you didn't ask for it, ignore this email.</p>
+    </div>
+  HTML
+
   # Set only once the secret is in sops; until then the dashboard's values stand.
   google = local.google_client_secret == null ? {} : {
     external_google_enabled          = true
@@ -118,6 +128,26 @@ resource "supabase_settings" "sockt" {
     # Open sign-up: anyone with a Google account can start a plan. A trigger in
     # the database (sulibot/todo, migration stage_a_core) makes their rows.
     disable_signup = false
+
+    # Sign-in by emailed code. A new address gets the confirmation mail, a known
+    # one the magic-link mail; both carry the same code and no link to click.
+    external_email_enabled = true
+    mailer_autoconfirm     = false
+    mailer_otp_exp         = 600
+    mailer_otp_length      = 6
+
+    smtp_admin_email      = data.sops_file.secrets.data["plumb_smtp_sender"]
+    smtp_host             = "smtp.resend.com"
+    smtp_port             = "587"
+    smtp_user             = "resend"
+    smtp_pass             = data.sops_file.secrets.data["plumb_smtp_password"]
+    smtp_sender_name      = "Sockt"
+    rate_limit_email_sent = 100
+
+    mailer_subjects_magic_link            = "Your Sockt sign-in code"
+    mailer_templates_magic_link_content   = local.code_mail
+    mailer_subjects_confirmation          = "Your Sockt sign-in code"
+    mailer_templates_confirmation_content = local.code_mail
   }, local.google))
 }
 
