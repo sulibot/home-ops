@@ -1,0 +1,61 @@
+# Sockt web app (sockt.app)
+
+Sockt is a planner made by Sulibot. The web app is static files (HTML, CSS and
+ES modules, no build step) that sign in with Supabase and sync through one Edge
+Function. It is hosted the same way as onward.jobs and Podium.
+
+## The split
+
+| Thing | Owned by | Where |
+|---|---|---|
+| Site files | sulibot/todo | `app/`, `src/`, `client/` (assembled into `_site/` by `npm run build:site`) |
+| Worker `sockt-web` (assets only, no script) | Wrangler | `wrangler.jsonc` in sulibot/todo |
+| DNS records, Worker routes (sockt.app, www.sockt.app) | Terragrunt | `terraform/infra/live/services/cloudflare-sockt-app` |
+| Supabase auth settings (site URL, redirects, sign-up, Google) | Terragrunt | `terraform/infra/live/services/supabase-sockt` |
+| Supabase project `sockt-stage-a` (ref `nagkxuryksmcdugwfsdh`, us-west-2, SOCKT org) | Supabase connector / dashboard | not Terraform-owned |
+| Schema, RLS, the `/commands` Edge Function | sulibot/todo | `supabase/migrations/`, `supabase/functions/`; the function deploys from GitHub Actions |
+| studio.sockt.app short link | Terragrunt | `terraform/infra/live/services/cloudflare-studio-redirect` |
+
+## First launch, in order
+
+1. Deploy the Worker, so the route has a script to point at. From a clean
+   checkout of a committed sulibot/todo revision:
+
+   ```bash
+   npm run build:site
+   npx wrangler@4 deploy
+   ```
+
+   As with Podium, the sops Cloudflare token cannot upload Worker scripts, so
+   this uses the owner's `npx wrangler login` session; run it without
+   `CLOUDFLARE_API_TOKEN` in the environment. Wrangler also publishes it at
+   `https://sockt-web.sulibot.workers.dev`.
+
+2. Route sockt.app to it:
+
+   ```bash
+   cd terraform/infra/live/services/cloudflare-sockt-app && terragrunt apply
+   ```
+
+   If the plan says an apex or www record already exists, add an import block
+   for it in the unit instead of deleting it.
+
+3. Point Supabase sign-in at it:
+
+   ```bash
+   cd terraform/infra/live/services/supabase-sockt && terragrunt apply
+   ```
+
+4. Check: `https://sockt.app/` returns the app, and "Continue with Google"
+   returns to `https://sockt.app/` signed in.
+
+## Later deploys
+
+The site: repeat step 1. The units: `terragrunt apply` in the unit after a
+change. The Edge Function deploys itself from sulibot/todo on push.
+
+## Rollback
+
+`npx wrangler@4 deployments list` and `npx wrangler@4 rollback` with
+`--name sockt-web`. Removing the routes (destroying `cloudflare-sockt-app`)
+takes the site offline without touching Supabase.

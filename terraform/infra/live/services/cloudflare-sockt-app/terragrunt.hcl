@@ -1,0 +1,107 @@
+include "root" {
+  path = find_in_parent_folders("root.hcl")
+}
+
+# Sockt, the planner web app, at https://sockt.app (and www.sockt.app).
+#
+# Same split as onward.jobs and Podium (services/cloudflare-onward-jobs,
+# services/cloudflare-sulibot-review): this unit owns the public DNS records and
+# the Worker routes; the site itself is a static, assets-only Worker named
+# `sockt-web`, deployed with Wrangler from the sulibot/todo repo (its
+# wrangler.jsonc). The Worker must exist before this applies, because Cloudflare
+# refuses a route to a missing script.
+#
+# No Cloudflare Access: Sockt is a public product and its own Supabase sign-in
+# is the gate (services/supabase-sockt).
+#
+# studio.sockt.app stays with services/cloudflare-studio-redirect, which also
+# owns the zone's dynamic-redirect entrypoint.
+#
+# TOKEN: the sops API token needs "Zone > DNS: Edit" and "Zone > Workers Routes:
+# Edit" on sockt.app. If sockt.app is not in its zone list yet (see
+# cloudflare-studio-redirect), add it before applying.
+#
+# Runbook: docs/runbooks/sockt-web.md
+
+locals {
+  credentials  = read_terragrunt_config(find_in_parent_folders("common/credentials.hcl"))
+  secrets_file = try(local.credentials.locals.secrets_file, local.credentials.inputs.secrets_file)
+}
+
+generate "providers" {
+  path      = "providers.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<EOF
+provider "sops" {}
+
+data "sops_file" "secrets" {
+  source_file = "$${path.module}/../../common/secrets.sops.yaml"
+}
+
+provider "cloudflare" {
+  api_token = data.sops_file.secrets.data["cloudflare_api_token"]
+}
+EOF
+}
+
+generate "main" {
+  path      = "main.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<EOF
+terraform {
+  backend "gcs" {}
+
+  required_providers {
+    cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
+    sops       = { source = "carlpett/sops",         version = "~> 1.4.0" }
+  }
+}
+
+variable "region" {
+  type    = string
+  default = "home-lab"
+}
+
+locals {
+  # sockt.app has no sops entry; same literal as cloudflare-studio-redirect.
+  zone_id   = "be63abe1e9a3b2081ded7fdee1469182"
+  domain    = "sockt.app"
+  hostnames = toset([local.domain, "www.$${local.domain}"])
+  # Keep aligned with wrangler.jsonc in sulibot/todo.
+  worker = "sockt-web"
+}
+
+# A Worker route needs a proxied DNS record to attach to. TEST-NET-1 is never
+# contacted while the proxy and Worker route are active, and it cannot expose an
+# accidental origin if the proxy is disabled.
+#
+# If the zone already holds an apex or www record (a parking record made in the
+# dashboard), the first apply fails with "already exists": add an import block
+# for it here rather than deleting it by hand.
+resource "cloudflare_dns_record" "site" {
+  for_each = local.hostnames
+
+  zone_id = local.zone_id
+  name    = each.key
+  type    = "A"
+  content = "192.0.2.1"
+  ttl     = 1
+  proxied = true
+  comment = "Sockt web app Worker. Managed by terragrunt: services/cloudflare-sockt-app."
+}
+
+resource "cloudflare_workers_route" "site" {
+  for_each = local.hostnames
+
+  zone_id = local.zone_id
+  pattern = "$${each.key}/*"
+  script  = local.worker
+
+  depends_on = [cloudflare_dns_record.site]
+}
+
+output "hostnames" {
+  value = [for h in local.hostnames : "https://$${h}"]
+}
+EOF
+}
