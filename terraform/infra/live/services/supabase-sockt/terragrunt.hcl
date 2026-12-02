@@ -28,9 +28,9 @@ include "root" {
 #
 # The Google OAuth client "Sockt web (Supabase sign-in)" lives in Google Cloud
 # project sockt-516508. Its client id is public and written below. Its secret was
-# entered in the dashboard on 2026-12-02 and is kept in 1Password. Until it is
-# also in sops as `sockt_google_client_secret`, this unit leaves the Google
-# provider exactly as the dashboard has it; once it is in sops, this unit owns it.
+# entered in the dashboard on 2026-12-02 and is kept in 1Password ("Sockt Google
+# OAuth client"). It is in sops as `sockt_google_client_secret`, so this unit
+# owns the Google provider.
 #
 # MAIL: sign-in by email is a six-digit code (the app asks for it; a code works
 # where a link would open the wrong browser, such as an installed app). It goes
@@ -87,12 +87,14 @@ locals {
   google_client_secret = try(data.sops_file.secrets.data["sockt_google_client_secret"], null)
 
   # "Continue with Microsoft" (Supabase calls the provider azure). The app
-  # registration "Sockt" in Microsoft Entra is not made yet: once it is, write
-  # its public client id here and put its secret in sops as
+  # registration "Sockt" lives in the Default Directory of sulibot@gmail.com
+  # (tenant e7913b2a-349c-4f63-8521-2de9f92756d5, made 2026-12-02); its public
+  # client id is below and its secret is in sops as
   # `sockt_microsoft_client_secret` (the same secret the calendar function uses
-  # as MICROSOFT_CLIENT_SECRET). Until both are set, this unit leaves azure off.
+  # as MICROSOFT_CLIENT_SECRET; 1Password "Sockt Microsoft app", expires
+  # 2028-12). With either one unset, this unit leaves azure off.
   # /common takes personal Microsoft accounts and work or school ones.
-  microsoft_client_id     = null
+  microsoft_client_id     = "6f897e6a-bf50-46d1-b550-264eec988973"
   microsoft_client_secret = try(data.sops_file.secrets.data["sockt_microsoft_client_secret"], null)
 
   # The sign-in code mail: one sentence, the code, no images, no link.
