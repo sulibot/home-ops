@@ -107,19 +107,22 @@ locals {
   HTML
 
   # Set only once the secret is in sops; until then the dashboard's values stand.
-  google = local.google_client_secret == null ? {} : {
+  # Picked by index from a two-element tuple, not with `cond ? {} : {...}`: a
+  # conditional unifies both arms to map(string), which turns the booleans into
+  # "true"/"false" strings that the Supabase auth API refuses.
+  google = [{}, {
     external_google_enabled          = true
     external_google_client_id        = local.google_client_id
     external_google_secret           = local.google_client_secret
     external_google_skip_nonce_check = false
-  }
+  }][local.google_client_secret == null ? 0 : 1]
 
-  microsoft = local.microsoft_client_id == null || local.microsoft_client_secret == null ? {} : {
+  microsoft = [{}, {
     external_azure_enabled   = true
     external_azure_client_id = local.microsoft_client_id
     external_azure_secret    = local.microsoft_client_secret
     external_azure_url       = "https://login.microsoftonline.com/common"
-  }
+  }][local.microsoft_client_id == null || local.microsoft_client_secret == null ? 0 : 1]
 }
 
 resource "supabase_settings" "sockt" {
