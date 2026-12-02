@@ -15,6 +15,7 @@ Operational procedures for the home-ops cluster.
 - [Baserow/n8n auth operations](baserow-n8n-auth-operations.md)
 - [Kanidm user onboarding](kanidm-user-onboarding.md)
 - [Onward design review site](design-review-site.md)
+- [Sockt web app (sockt.app)](sockt-web.md)
 
 ## Storage, Ceph, Proxmox, and Kubernetes IO
 
