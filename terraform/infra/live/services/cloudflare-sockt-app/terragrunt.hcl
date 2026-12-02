@@ -135,9 +135,12 @@ resource "cloudflare_workers_route" "site" {
 # Email Routing receives it: enabling it on the zone adds Cloudflare's MX
 # records and the apex SPF record (Cloudflare manages those, not this file).
 # Sockt does not send from the apex: sign-in codes go out through Resend.
+#
+# No `name`: that field enables Email Routing on a subdomain, and the API
+# refuses the apex there ("must be a subdomains of sockt.app"). Left out, the
+# call enables it for the zone itself.
 resource "cloudflare_email_routing_dns" "inbound" {
   zone_id = local.zone_id
-  name    = local.domain
 }
 
 # Forwards to the address already verified on the account for sulibot.com's
