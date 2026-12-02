@@ -17,8 +17,9 @@ include "root" {
 # studio.sockt.app stays with services/cloudflare-studio-redirect, which also
 # owns the zone's dynamic-redirect entrypoint.
 #
-# TOKEN: the sops API token needs "Zone > DNS: Edit" and "Zone > Workers Routes:
-# Edit" on sockt.app. If sockt.app is not in its zone list yet (see
+# TOKEN: the sops API token needs "Zone > DNS: Edit", "Zone > Workers Routes:
+# Edit", "Zone > Zone Settings: Edit" and "Zone > Email Routing Rules: Edit" on
+# sockt.app (the last two for privacy@sockt.app, below). If sockt.app is not in its zone list yet (see
 # cloudflare-studio-redirect), add it before applying.
 #
 # Runbook: docs/runbooks/sockt-web.md
@@ -118,6 +119,42 @@ resource "cloudflare_workers_route" "site" {
   script  = local.worker
 
   depends_on = [cloudflare_dns_record.site]
+}
+
+# ---------------------------------------------------------------------------
+# privacy@sockt.app
+# ---------------------------------------------------------------------------
+
+# The privacy policy (sockt.app/privacy) and Google's OAuth review give
+# privacy@sockt.app as the contact, so it has to arrive somewhere. Cloudflare
+# Email Routing receives it: enabling it on the zone adds Cloudflare's MX
+# records and the apex SPF record (Cloudflare manages those, not this file).
+# Sockt does not send from the apex: sign-in codes go out through Resend.
+resource "cloudflare_email_routing_dns" "inbound" {
+  zone_id = local.zone_id
+  name    = local.domain
+}
+
+# Forwards to the address already verified on the account for sulibot.com's
+# DMARC reports (services/cloudflare-email-dns). Cloudflare verifies a
+# destination by an emailed link, so destinations are not managed here.
+resource "cloudflare_email_routing_rule" "privacy" {
+  zone_id = local.zone_id
+  name    = "Sockt privacy contact"
+  enabled = true
+
+  matchers = [{
+    type  = "literal"
+    field = "to"
+    value = "privacy@$${local.domain}"
+  }]
+
+  actions = [{
+    type  = "forward"
+    value = ["sulibot@gmail.com"]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.inbound]
 }
 
 output "hostnames" {
