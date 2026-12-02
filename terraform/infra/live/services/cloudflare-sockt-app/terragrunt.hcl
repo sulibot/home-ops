@@ -74,7 +74,7 @@ locals {
   # inbound_live to true only after that Worker is deployed: Cloudflare refuses
   # a catch-all that hands mail to a missing Worker.
   inbound_worker = "sockt-inbound"
-  inbound_live   = false
+  inbound_live   = true
 }
 
 # A Worker route needs a proxied DNS record to attach to. TEST-NET-1 is never
