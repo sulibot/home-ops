@@ -86,6 +86,15 @@ locals {
   google_client_id     = "731195895468-5m83s2hn3ne29jev7bfif1p9ebiam4et.apps.googleusercontent.com"
   google_client_secret = try(data.sops_file.secrets.data["sockt_google_client_secret"], null)
 
+  # "Continue with Microsoft" (Supabase calls the provider azure). The app
+  # registration "Sockt" in Microsoft Entra is not made yet: once it is, write
+  # its public client id here and put its secret in sops as
+  # `sockt_microsoft_client_secret` (the same secret the calendar function uses
+  # as MICROSOFT_CLIENT_SECRET). Until both are set, this unit leaves azure off.
+  # /common takes personal Microsoft accounts and work or school ones.
+  microsoft_client_id     = null
+  microsoft_client_secret = try(data.sops_file.secrets.data["sockt_microsoft_client_secret"], null)
+
   # The sign-in code mail: one sentence, the code, no images, no link.
   code_mail = <<-HTML
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;color:#1f2328;max-width:480px">
@@ -101,6 +110,13 @@ locals {
     external_google_client_id        = local.google_client_id
     external_google_secret           = local.google_client_secret
     external_google_skip_nonce_check = false
+  }
+
+  microsoft = local.microsoft_client_id == null || local.microsoft_client_secret == null ? {} : {
+    external_azure_enabled   = true
+    external_azure_client_id = local.microsoft_client_id
+    external_azure_secret    = local.microsoft_client_secret
+    external_azure_url       = "https://login.microsoftonline.com/common"
   }
 }
 
@@ -148,14 +164,15 @@ resource "supabase_settings" "sockt" {
     mailer_templates_magic_link_content   = local.code_mail
     mailer_subjects_confirmation          = "Your Sockt sign-in code"
     mailer_templates_confirmation_content = local.code_mail
-  }, local.google))
+  }, local.google, local.microsoft))
 }
 
 output "project_ref" {
   value = local.project_ref
 }
 
-# The Google OAuth client must list this as an authorised redirect URI.
+# The Google OAuth client and the Microsoft app registration must list this as
+# a redirect URI.
 output "google_redirect_uri" {
   value = "https://$${local.project_ref}.supabase.co/auth/v1/callback"
 }

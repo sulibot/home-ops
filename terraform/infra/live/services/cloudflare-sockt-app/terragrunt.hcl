@@ -19,7 +19,7 @@ include "root" {
 #
 # TOKEN: the sops API token needs "Zone > DNS: Edit", "Zone > Workers Routes:
 # Edit", "Zone > Zone Settings: Edit" and "Zone > Email Routing Rules: Edit" on
-# sockt.app (the last two for privacy@sockt.app, below). If sockt.app is not in its zone list yet (see
+# sockt.app (the last two for privacy@sockt.app and Email to Sockt, below). If sockt.app is not in its zone list yet (see
 # cloudflare-studio-redirect), add it before applying.
 #
 # Runbook: docs/runbooks/sockt-web.md
@@ -70,6 +70,11 @@ locals {
   hostnames = toset([local.domain, "www.$${local.domain}"])
   # Keep aligned with wrangler.jsonc in sulibot/todo.
   worker = "sockt-web"
+  # Email to Sockt: the Email Worker in sulibot/todo inbound/wrangler.jsonc. Set
+  # inbound_live to true only after that Worker is deployed: Cloudflare refuses
+  # a catch-all that hands mail to a missing Worker.
+  inbound_worker = "sockt-inbound"
+  inbound_live   = false
 }
 
 # A Worker route needs a proxied DNS record to attach to. TEST-NET-1 is never
@@ -152,6 +157,26 @@ resource "cloudflare_email_routing_rule" "privacy" {
   actions = [{
     type  = "forward"
     value = ["sulibot@gmail.com"]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.inbound]
+}
+
+# Email to Sockt: every address not matched by a rule above (privacy@) goes to
+# the Email Worker, which takes add-<token>@sockt.app and bounces the rest.
+resource "cloudflare_email_routing_catch_all" "inbound" {
+  count   = local.inbound_live ? 1 : 0
+  zone_id = local.zone_id
+  name    = "Email to Sockt"
+  enabled = true
+
+  matchers = [{
+    type = "all"
+  }]
+
+  actions = [{
+    type  = "worker"
+    value = [local.inbound_worker]
   }]
 
   depends_on = [cloudflare_email_routing_dns.inbound]
