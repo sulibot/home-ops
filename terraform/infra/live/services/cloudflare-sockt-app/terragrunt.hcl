@@ -19,8 +19,10 @@ include "root" {
 #
 # TOKEN: the sops API token needs "Zone > DNS: Edit", "Zone > Workers Routes:
 # Edit", "Zone > Zone Settings: Edit" and "Zone > Email Routing Rules: Edit" on
-# sockt.app (the last two for privacy@sockt.app and Email to Sockt, below). If sockt.app is not in its zone list yet (see
-# cloudflare-studio-redirect), add it before applying.
+# sockt.app (the last two for privacy@sockt.app and Email to Sockt, below), and
+# "User > API Tokens: Edit" (for the GitHub deploy token, below). If sockt.app is
+# not in its zone list yet (see cloudflare-studio-redirect), add it before
+# applying. The GitHub provider uses `github_sockt_actions_token` from sops.
 #
 # Runbook: docs/runbooks/sockt-web.md
 
@@ -42,6 +44,13 @@ data "sops_file" "secrets" {
 provider "cloudflare" {
   api_token = data.sops_file.secrets.data["cloudflare_api_token"]
 }
+
+# Fine-grained token: sulibot/todo only, Secrets read/write (for the Actions
+# secrets below). 1Password "home-ops GitHub (sulibot/todo Actions secrets)".
+provider "github" {
+  owner = "sulibot"
+  token = data.sops_file.secrets.data["github_sockt_actions_token"]
+}
 EOF
 }
 
@@ -55,6 +64,7 @@ terraform {
   required_providers {
     cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
     sops       = { source = "carlpett/sops",         version = "~> 1.4.0" }
+    github     = { source = "integrations/github",   version = "~> 6.0" }
   }
 }
 
@@ -75,18 +85,48 @@ locals {
   # a catch-all that hands mail to a missing Worker.
   inbound_worker = "sockt-inbound"
   inbound_live   = true
+
+  account_id = "089ac5ef7a1525cb7d7129cdde5873cd" # Sulibot
 }
 
-# Deploys from GitHub: sulibot/todo's "Deploy web app" workflow runs
-# `wrangler deploy` for the Worker above with the repository secrets
-# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The token is the user API token
-# "Sockt GitHub deploy (sulibot/todo Actions)" (made 2026-12-03 in the dashboard:
-# Workers Scripts: Edit on the Sulibot account only, no expiry). It is kept in
-# sops as `sockt_github_deploy_cloudflare_token` and in 1Password as "Sockt
-# GitHub deploy (Cloudflare)". This unit does not create the token or write the
-# GitHub secrets: the home-ops Cloudflare token cannot edit API tokens, and there
-# is no GitHub provider here yet. To rotate, roll it in the dashboard, then update
-# sops, 1Password and `gh secret set CLOUDFLARE_API_TOKEN --repo sulibot/todo`.
+# ---------------------------------------------------------------------------
+# Deploys from GitHub
+# ---------------------------------------------------------------------------
+
+# sulibot/todo's "Deploy web app" workflow runs `wrangler deploy` for the Worker
+# above. This unit makes its Cloudflare token (Workers Scripts: Edit on the
+# Sulibot account, nothing else) and writes it, with the account id, into that
+# repository's Actions secrets. The home-ops token above needs "User > API
+# Tokens: Edit" to manage it. The value lives only in Terraform state and in
+# 1Password ("Sockt GitHub deploy (Cloudflare)"). To rotate: taint
+# cloudflare_api_token.github_deploy, apply, then copy
+# `terragrunt output -raw github_deploy_token` into that 1Password item.
+resource "cloudflare_api_token" "github_deploy" {
+  name = "Sockt GitHub deploy (sulibot/todo Actions)"
+
+  policies = [{
+    effect            = "allow"
+    permission_groups = [{ id = "e086da7e2179491d91ee5f35b3ca210a" }] # Workers Scripts Write
+    resources         = jsonencode({ "com.cloudflare.api.account.$${local.account_id}" = "*" })
+  }]
+}
+
+resource "github_actions_secret" "cloudflare_api_token" {
+  repository      = "todo"
+  secret_name     = "CLOUDFLARE_API_TOKEN"
+  plaintext_value = cloudflare_api_token.github_deploy.value
+}
+
+resource "github_actions_secret" "cloudflare_account_id" {
+  repository      = "todo"
+  secret_name     = "CLOUDFLARE_ACCOUNT_ID"
+  plaintext_value = local.account_id
+}
+
+output "github_deploy_token" {
+  value     = cloudflare_api_token.github_deploy.value
+  sensitive = true
+}
 
 # A Worker route needs a proxied DNS record to attach to. TEST-NET-1 is never
 # contacted while the proxy and Worker route are active, and it cannot expose an
