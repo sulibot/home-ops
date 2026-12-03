@@ -227,7 +227,28 @@ resource "cloudflare_email_routing_rule" "privacy" {
   depends_on = [cloudflare_email_routing_dns.inbound]
 }
 
-# Email to Sockt: every address not matched by a rule above (privacy@) goes to
+# The owner's work address at sockt.app, for Microsoft Partner Center (publisher verification needs an email on the
+# app's publisher domain, sockt.app). Forwards to the same verified destination as privacy@.
+resource "cloudflare_email_routing_rule" "owner" {
+  zone_id = local.zone_id
+  name    = "Sockt owner address"
+  enabled = true
+
+  matchers = [{
+    type  = "literal"
+    field = "to"
+    value = "sulibot@$${local.domain}"
+  }]
+
+  actions = [{
+    type  = "forward"
+    value = ["sulibot@gmail.com"]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.inbound]
+}
+
+# Email to Sockt: every address not matched by a rule above (privacy@, sulibot@) goes to
 # the Email Worker, which takes add-<token>@sockt.app and bounces the rest.
 resource "cloudflare_email_routing_catch_all" "inbound" {
   count   = local.inbound_live ? 1 : 0
