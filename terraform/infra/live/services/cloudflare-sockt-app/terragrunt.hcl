@@ -77,6 +77,17 @@ locals {
   inbound_live   = true
 }
 
+# Deploys from GitHub: sulibot/todo's "Deploy web app" workflow runs
+# `wrangler deploy` for the Worker above with the repository secrets
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID. The token is the user API token
+# "Sockt GitHub deploy (sulibot/todo Actions)" (made 2026-12-03 in the dashboard:
+# Workers Scripts: Edit on the Sulibot account only, no expiry). It is kept in
+# sops as `sockt_github_deploy_cloudflare_token` and in 1Password as "Sockt
+# GitHub deploy (Cloudflare)". This unit does not create the token or write the
+# GitHub secrets: the home-ops Cloudflare token cannot edit API tokens, and there
+# is no GitHub provider here yet. To rotate, roll it in the dashboard, then update
+# sops, 1Password and `gh secret set CLOUDFLARE_API_TOKEN --repo sulibot/todo`.
+
 # A Worker route needs a proxied DNS record to attach to. TEST-NET-1 is never
 # contacted while the proxy and Worker route are active, and it cannot expose an
 # accidental origin if the proxy is disabled.
