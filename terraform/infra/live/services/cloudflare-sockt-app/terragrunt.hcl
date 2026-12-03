@@ -167,6 +167,17 @@ resource "cloudflare_dns_record" "google_site_verification" {
   comment = "Google Search Console domain verification for the Sockt OAuth brand check (2026-12-02)"
 }
 
+# Microsoft Entra custom domain verification, so sockt.app can be the "Sockt" app registration's verified publisher
+# domain (first step of Microsoft publisher verification). Keep it while the domain stays in the tenant.
+resource "cloudflare_dns_record" "microsoft_domain_verification" {
+  zone_id = local.zone_id
+  name    = local.domain
+  type    = "TXT"
+  content = "MS=ms18040084"
+  ttl     = 3600
+  comment = "Microsoft Entra domain verification for the Sockt app publisher domain (2026-12-03)"
+}
+
 resource "cloudflare_workers_route" "site" {
   for_each = local.hostnames
 
