@@ -46,7 +46,7 @@ spec:
           app:
             image:
               repository: twentycrm/twenty
-              tag: v1.23.9@sha256:dfaa3c9aafa6a10eb8ab5305dcd0343b78e91180587cd2141966e56ef061110b
+              tag: v2.71.0@sha256:3659a3aff843cd007108a8b23b7b5d22a4acd7c8590c4d24e3d4d5faf854fe56
             command:
               - yarn
               - start:prod
@@ -106,7 +106,7 @@ spec:
           app:
             image:
               repository: twentycrm/twenty
-              tag: v1.23.9@sha256:dfaa3c9aafa6a10eb8ab5305dcd0343b78e91180587cd2141966e56ef061110b
+              tag: v2.71.0@sha256:3659a3aff843cd007108a8b23b7b5d22a4acd7c8590c4d24e3d4d5faf854fe56
             command:
               - yarn
               - worker:prod
