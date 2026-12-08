@@ -108,7 +108,7 @@ spec:
               LIDARR_URL: http://lidarr.default.svc.cluster.local
               MUSICBRAINZ_CONTACT: sulibot@gmail.com
               DOWNLOAD_FOLDER: /data/media/music_discovery
-              WEEKLY_FLOW_FOLDER: /app/backend/data/weekly-flow
+              WEEKLY_FLOW_FOLDER: /config/weekly-flow
               TRUST_PROXY: "true"
               AUTH_PROXY_ENABLED: "true"
               AUTH_PROXY_HEADER: X-authentik-username
@@ -181,7 +181,7 @@ spec:
       data:
         existingClaim: aurral-config
         globalMounts:
-          - path: /app/backend/data
+          - path: /config
       media:
         type: persistentVolumeClaim
         existingClaim: csi-cephfs-content-pvc
