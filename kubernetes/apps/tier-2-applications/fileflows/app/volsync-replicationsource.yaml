@@ -39,7 +39,7 @@ spec:
     cacheStorageClassName: "csi-cephfs-config-sc"
     cacheAccessModes:
       - "ReadWriteMany"
-    cacheCapacity: "1Gi"
+    cacheCapacity: "5Gi"
     metadataCacheSizeLimitMB: 512
     contentCacheSizeLimitMB: 128
 
