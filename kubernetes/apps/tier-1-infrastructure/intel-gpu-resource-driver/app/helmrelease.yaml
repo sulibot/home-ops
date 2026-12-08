@@ -16,6 +16,10 @@ spec:
       staticPath: /var/cdi/static
       dynamicPath: /var/cdi/dynamic
     kubeletPlugin:
+      # xpumd is not deployed; discover hardware directly instead.
+      privileged: true
+      healthMonitoring:
+        enabled: false
       # Only run on worker nodes (nodes without control-plane role)
       affinity:
         nodeAffinity:
