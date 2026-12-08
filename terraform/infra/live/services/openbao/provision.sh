@@ -75,6 +75,18 @@ if [[ -z "$ip6" ]]; then
   exit 1
 fi
 
+# Proxmox supplies a static address and gateway. SLAAC adds an unrouted
+# source address that can break Kubernetes TokenReview after a reboot.
+cat >/etc/sysctl.d/90-openbao-static-ipv6.conf <<'EOF'
+net.ipv6.conf.eth0.accept_ra = 0
+net.ipv6.conf.eth0.autoconf = 0
+EOF
+sysctl -p /etc/sysctl.d/90-openbao-static-ipv6.conf >/dev/null
+while read -r dynamic_address; do
+  [[ "${dynamic_address%/*}" == "$ip6" ]] && continue
+  ip -6 address del "$dynamic_address" dev eth0
+done < <(ip -6 -o address show dev eth0 dynamic scope global | awk '{print $4}')
+
 local_as="$((4210000000 + OPENBAO_TENANT * 1000 + node_suffix))"
 node_fqdn="$node_name.$OPENBAO_BASE_DOMAIN"
 
