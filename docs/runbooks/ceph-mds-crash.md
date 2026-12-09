@@ -38,9 +38,24 @@ OOM-kill of an unrelated VM. Confirmed live 2026-07-31 (ENG-364): `ceph
 daemon mds.<id> cache status` showed ~2x the configured limit on both
 pve01 and pve02 during a mass-reconnect event; `systemctl restart
 ceph-mds@<id>` (safe with a standby available) immediately reclaimed the
-memory. `ceph -s` reporting "N MDSs report oversized cache" is the health
-warning to watch for - it's a distinct signal from an actual crash and
-doesn't require a standby failover to resolve, just a plain restart.
+memory in that incident. Do not assume a restart is a cheap cache reset:
+on 2026-12-09 it triggered standby takeover and a large cache rebuild during
+rejoin, consuming about 28 GiB on pve03. A standby being available is not
+enough; its host must have memory headroom for recovery.
+
+For an oversized but responsive MDS, first identify and reduce metadata
+pressure, then watch cache trimming and client capability releases. The
+December incident included Kopia movers blocked in a recursive `du -sb`
+of their CephFS cache directories before backup startup. Move affected
+disposable mover caches to RBD, preserving application volumes and stored
+backups. Pause the mover before replacing its cache. If a cache client must
+be evicted, match its MDS session root to the cache PVC and verify that the
+mover has stopped; never evict an application client by hostname alone.
+Reset the ReplicationSource's cached Kopia configuration status when replacing
+a cache so the new cache receives the configured size limits.
+
+After recovery, verify both active ranks, standby availability, successful
+backup results (not just `lastSyncTime`), and a successful mount-doctor run.
 
 pve01/pve02 also now carry a dedicated 128GB Optane-backed swap partition
 (`ansible/pve/roles/optane_swap/`) specifically as a cushion against this
