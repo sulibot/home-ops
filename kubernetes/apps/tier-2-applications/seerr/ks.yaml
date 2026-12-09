@@ -26,6 +26,11 @@ spec:
   path: ./kubernetes/apps/tier-2-applications/seerr/app
   patches:
     - target:
+        kind: Replication(Source|Destination)
+      patch: |-
+        - op: remove
+          path: /metadata/labels/kustomize.toolkit.fluxcd.io~1ssa
+    - target:
         kind: PersistentVolumeClaim
         labelSelector: app.kubernetes.io/component=storage
       patch: |-
