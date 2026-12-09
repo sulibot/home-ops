@@ -28,6 +28,8 @@ spec:
   postBuild:
     substitute:
       APP: lazylibrarian
+      VOLSYNC_CACHE_ACCESSMODES: ReadWriteOnce
+      VOLSYNC_CACHE_STORAGECLASS: csi-rbd-rbd-vm-sc
       VOLSYNC_SCHEDULE: "6 1-22/3 * * *"
       VOLSYNC_CAPACITY: 5Gi
       VOLSYNC_STORAGECLASS: csi-cephfs-config-sc

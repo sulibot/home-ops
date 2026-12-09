@@ -27,6 +27,8 @@ spec:
   postBuild:
     substitute:
       APP: tautulli
+      VOLSYNC_CACHE_ACCESSMODES: ReadWriteOnce
+      VOLSYNC_CACHE_STORAGECLASS: csi-rbd-rbd-vm-sc
       VOLSYNC_SCHEDULE: "36 2-23/3 * * *"
       VOLSYNC_CAPACITY: 10Gi
       VOLSYNC_CACHE_CAPACITY: 10Gi
