@@ -35,6 +35,8 @@ spec:
         logLevel: 5
         provisioner:
             enableHostNetwork: true
+            # Allow queued CephFS snapshot/clone operations to finish during recovery.
+            timeout: 300s
             httpMetrics:
                 enabled: false
         nodeplugin:
