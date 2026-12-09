@@ -45,7 +45,7 @@ spec:
       VOLSYNC_SOURCE_PVC: seerr-config-rbd
       VOLSYNC_STORAGECLASS: csi-rbd-rbd-vm-sc
       VOLSYNC_ACCESSMODES: ReadWriteOnce
-      VOLSYNC_CACHE_STORAGECLASS: csi-cephfs-config-sc
+      VOLSYNC_CACHE_STORAGECLASS: csi-rbd-rbd-vm-sc
       VOLSYNC_SNAPSHOTCLASS: csi-rbd-rbd-vm-snapclass
       VOLSYNC_RESTORE_TRIGGER: rbd-migration-20261209
   prune: true
