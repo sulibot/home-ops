@@ -24,6 +24,7 @@ spec:
   values:
     controllers:
       seerr:
+        strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
         containers:
@@ -98,7 +99,7 @@ spec:
             namespace: network
     persistence:
       config:
-        existingClaim: "{{ .Release.Name }}-config"
+        existingClaim: seerr-config-rbd
         globalMounts:
           - path: /app/config
       tmp:
