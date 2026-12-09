@@ -15,7 +15,6 @@ data:
         entity_id:
         - light.living_room_wall_dimmer
         - light.master_bedroom_wall_dimmer
-        - light.sebby_bedroom_wall_dimmer
       condition:
       - condition: template
         value_template: >-
@@ -35,12 +34,6 @@ data:
               'light.master_bedroom_wall_dimmer': [
                 'light.kajplats_e26_ws_globe_1600lm',
                 'light.kajplats_e26_ws_globe_1600lm_5'
-              ],
-              'light.sebby_bedroom_wall_dimmer': [
-                'light.kajplats_e26_ws_globe_1600lm_6',
-                'light.kajplats_e26_ws_globe_1600lm_7',
-                'light.kajplats_e26_ws_globe_1600lm_8',
-                'light.kajplats_e26_ws_globe_1600lm_9'
               ]
             }.get(trigger.entity_id, []) }}
           available_target_lights: >-
@@ -70,9 +63,8 @@ data:
               - service: light.turn_on
                 target:
                   entity_id: "{{ repeat.item }}"
-                data: >-
-                  {{ {} if trigger.entity_id == 'light.sebby_bedroom_wall_dimmer'
-                     else {'brightness': 255} }}
+                data:
+                  brightness: 255
                 continue_on_error: true
     - id: wall_switches_mirror_room_brightness
       alias: Wall Switches Mirror Room Brightness
@@ -82,7 +74,6 @@ data:
         entity_id:
         - light.living_room_wall_dimmer
         - light.master_bedroom_wall_dimmer
-        - light.sebby_bedroom_wall_dimmer
         attribute: brightness
       condition:
       - condition: template
@@ -90,8 +81,6 @@ data:
           {{ trigger.from_state is not none and trigger.to_state is not none
              and trigger.from_state.state in ['on', 'off']
              and trigger.to_state.state == 'on'
-             and (trigger.entity_id != 'light.sebby_bedroom_wall_dimmer'
-                  or trigger.from_state.state == 'on')
              and trigger.to_state.attributes.get('brightness') is not none
              and trigger.from_state.attributes.get('brightness') != trigger.to_state.attributes.get('brightness') }}
       action:
@@ -106,12 +95,6 @@ data:
               'light.master_bedroom_wall_dimmer': [
                 'light.kajplats_e26_ws_globe_1600lm',
                 'light.kajplats_e26_ws_globe_1600lm_5'
-              ],
-              'light.sebby_bedroom_wall_dimmer': [
-                'light.kajplats_e26_ws_globe_1600lm_6',
-                'light.kajplats_e26_ws_globe_1600lm_7',
-                'light.kajplats_e26_ws_globe_1600lm_8',
-                'light.kajplats_e26_ws_globe_1600lm_9'
               ]
             }.get(trigger.entity_id, []) }}
           target_brightness: "{{ trigger.to_state.attributes.get('brightness') | int }}"
@@ -148,6 +131,12 @@ data:
              and trigger.from_state.state in ['on', 'off']
              and trigger.to_state.state in ['on', 'off']
              and trigger.from_state.state != trigger.to_state.state }}
+      - condition: template
+        value_template: >-
+          {{ trigger.entity_id != 'light.sebby_bedroom_wall_dimmer'
+             or trigger.to_state.state == 'off'
+             or not is_state('input_boolean.sebby_bedroom_lights_locked', 'on')
+             or is_state('input_boolean.sebby_bedroom_lights_override', 'on') }}
       action:
       - variables:
           target_lights: >-
@@ -482,8 +471,7 @@ data:
           - service: light.turn_on
             target:
               entity_id: light.sebby_bedroom_lights
-            data:
-              brightness: "{{ trigger.to_state.attributes.get('brightness') | int(255) }}"
+
     - id: sebby_bedroom_lights_lock_override_reset_press_window
       alias: Sebby Bedroom Lights Lock Override Reset Press Window
       mode: single
