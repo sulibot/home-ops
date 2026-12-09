@@ -276,7 +276,7 @@ spec:
           annotations:
             summary: "Cluster-104 OTBR is not a healthy Thread router"
             description: |
-              The OTBR REST endpoint is down, not reporting state=router, or
+              The OTBR REST endpoint is down, not reporting state=router or state=leader, or
               not reporting enough Thread routers. Matter-over-Thread devices
               can become unreachable even if Home Assistant and matter-server
               are otherwise healthy.

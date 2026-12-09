@@ -169,7 +169,7 @@ data:
           timeout: 5s
         conditions:
           - "[STATUS] == 200"
-          - "[BODY].state == router"
+          - "[BODY].state == any(router, leader)"
           - "[BODY].routerCount >= 3"
 
     metrics: true
