@@ -25,7 +25,13 @@ the Worker checks the walk token itself.
      sulibot/onward, sulibot/tablethread; Repository permissions: Contents read
      and write, Pull requests read and write, Metadata read. Also Actions read
      and write on sulibot/handbook (for `repository_dispatch`).
-2. Add both to sops with the same key names: `sops
+   Then create a GitHub OAuth App for sign-in (GitHub > Settings > Developer
+   settings > OAuth Apps > New): name "Studio", homepage
+   https://studio.sulibot.com, callback
+   https://sulibot.cloudflareaccess.com/cdn-cgi/access/callback. Save its
+   client id and a new client secret in 1Password as
+   `studio_github_oauth_client_id` and `studio_github_oauth_client_secret`.
+2. Add all four to sops with the same key names: `sops
    terraform/infra/live/common/secrets.sops.yaml`.
 3. Check the sops Cloudflare token can do what the header of
    `cloudflare-studio` lists (Access apps and policies, Workers Scripts, DNS,

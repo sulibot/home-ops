@@ -31,7 +31,7 @@ include "root" {
 # Workers Routes: Edit" on sulibot.com (the last two for the custom domain), and
 # "User > API Tokens: Edit" (to create the deploy token below).
 #
-# NEW SOPS KEYS (add both to terraform/infra/live/common/secrets.sops.yaml):
+# NEW SOPS KEYS (add all four to terraform/infra/live/common/secrets.sops.yaml):
 #   github_handbook_actions_token  fine-grained GitHub token, repository
 #       sulibot/handbook only; Repository permissions: Secrets read and write,
 #       Variables read and write (Metadata read is automatic). Used by the
@@ -42,6 +42,11 @@ include "root" {
 #       read and write, Pull requests read and write, Metadata read; plus
 #       Actions read and write on sulibot/handbook (the repository_dispatch that
 #       triggers a rebuild). Stored as the Actions secret STUDIO_GITHUB_TOKEN.
+#
+#   studio_github_oauth_client_id / studio_github_oauth_client_secret  a GitHub
+#       OAuth App (GitHub > Settings > Developer settings > OAuth Apps > New):
+#       name "Studio", homepage https://studio.sulibot.com, callback
+#       https://sulibot.cloudflareaccess.com/cdn-cgi/access/callback.
 #
 # ORDER: (1) apply this unit with studio_worker_exists = false; (2) run the
 # handbook `studio` workflow once (Actions > studio > Run workflow), which
@@ -126,17 +131,35 @@ locals {
 # Cloudflare Access
 # ---------------------------------------------------------------------------
 
+# Sign-in is GitHub (the owner's ask, 2026-12-10: "support Google Auth ...
+# and or GitHub Auth"; GitHub for him, since his edits are repo writes). A
+# GitHub OAuth App owned by sulibot supplies the client id and secret (sops
+# studio_github_oauth_client_id / studio_github_oauth_client_secret); its
+# callback URL is https://sulibot.cloudflareaccess.com/cdn-cgi/access/callback.
+# Testers never sign in: walk pages stay open with a first name only (bypass
+# below), so a tester needs no account.
+resource "cloudflare_zero_trust_access_identity_provider" "github" {
+  account_id = local.account_id
+  name       = "GitHub"
+  type       = "github"
+  config = {
+    client_id     = data.sops_file.secrets.data["studio_github_oauth_client_id"]
+    client_secret = data.sops_file.secrets.data["studio_github_oauth_client_secret"]
+  }
+}
+
 # Everything on the host is the owner's. Access adds Cf-Access-Jwt-Assertion,
-# which the Worker verifies against ACCESS_TEAM_DOMAIN and ACCESS_AUD. No
-# allowed_idps: every identity provider the account offers (including the
-# one-time PIN, if enabled) can prove the email.
+# which the Worker verifies against ACCESS_TEAM_DOMAIN and ACCESS_AUD. Only the
+# GitHub provider is offered, and Access goes straight to it. The policy checks
+# the email GitHub returns (his primary GitHub email must be owner_email).
 resource "cloudflare_zero_trust_access_application" "studio" {
   account_id                 = local.account_id
   name                       = "Studio"
   domain                     = local.hostname
   type                       = "self_hosted"
   session_duration           = "720h"
-  auto_redirect_to_identity  = false
+  allowed_idps               = [cloudflare_zero_trust_access_identity_provider.github.id]
+  auto_redirect_to_identity  = true
   enable_binding_cookie      = false
   http_only_cookie_attribute = false
   options_preflight_bypass   = false
