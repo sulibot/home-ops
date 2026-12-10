@@ -511,6 +511,8 @@ data:
         transition: 5
         initial_transition: 1
         take_over_control: true
+        # Manual dimming must not pause automatic white-temperature changes.
+        take_over_control_mode: pause_changed
         detect_non_ha_changes: false
       - name: master_bedroom
         lights:
@@ -520,6 +522,8 @@ data:
         transition: 5
         initial_transition: 1
         take_over_control: true
+        # Manual dimming must not pause automatic white-temperature changes.
+        take_over_control_mode: pause_changed
         detect_non_ha_changes: false
       - name: sebby_bedroom
         lights:
@@ -528,6 +532,8 @@ data:
         transition: 5
         initial_transition: 1
         take_over_control: true
+        # Manual dimming must not pause automatic white-temperature changes.
+        take_over_control_mode: pause_changed
         detect_non_ha_changes: false
       - name: dining_room
         lights:
@@ -536,6 +542,8 @@ data:
         transition: 5
         initial_transition: 1
         take_over_control: true
+        # Manual dimming must not pause automatic white-temperature changes.
+        take_over_control_mode: pause_changed
         detect_non_ha_changes: false
 
     template:
