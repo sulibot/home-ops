@@ -231,10 +231,84 @@ data:
           room: Kitchen
           aliases:
             - Robot Vacuum
+        button.eufy_s1_pro_rooms_vacuum_room_0:
+          expose: true
+          name: Vacuum Living Room
+          room: Living Room
+        button.eufy_s1_pro_rooms_mop_room_0:
+          expose: true
+          name: Mop Living Room
+          room: Living Room
+        button.eufy_s1_pro_rooms_vacuum_room_1:
+          expose: true
+          name: Vacuum Master Bedroom
+          room: Master Bedroom
+          aliases:
+            - Vacuum Master
+        button.eufy_s1_pro_rooms_mop_room_1:
+          expose: true
+          name: Mop Master Bedroom
+          room: Master Bedroom
+          aliases:
+            - Mop Master
+        button.eufy_s1_pro_rooms_vacuum_room_2:
+          expose: true
+          name: Vacuum Master Bathroom
+          room: Master Bathroom
+          aliases:
+            - Vacuum Master Bath
+        button.eufy_s1_pro_rooms_mop_room_2:
+          expose: true
+          name: Mop Master Bathroom
+          room: Master Bathroom
+          aliases:
+            - Mop Master Bath
         button.eufy_s1_pro_rooms_vacuum_room_3:
           expose: true
           name: Vacuum Kitchen
           room: Kitchen
+        button.eufy_s1_pro_rooms_mop_room_3:
+          expose: true
+          name: Mop Kitchen
+          room: Kitchen
+        button.eufy_s1_pro_rooms_vacuum_room_4:
+          expose: true
+          name: Vacuum Dining Room
+          room: Dining Room
+        button.eufy_s1_pro_rooms_mop_room_4:
+          expose: true
+          name: Mop Dining Room
+          room: Dining Room
+        button.eufy_s1_pro_rooms_vacuum_room_5:
+          expose: true
+          name: Vacuum Hallway
+          room: Hallway
+        button.eufy_s1_pro_rooms_mop_room_5:
+          expose: true
+          name: Mop Hallway
+          room: Hallway
+        button.eufy_s1_pro_rooms_vacuum_room_6:
+          expose: true
+          name: Vacuum Sebby Bedroom
+          room: Sebby Bedroom
+          aliases:
+            - Vacuum Sebby’s Bedroom
+            - Vacuum SebbyBedroom
+        button.eufy_s1_pro_rooms_mop_room_6:
+          expose: true
+          name: Mop Sebby Bedroom
+          room: Sebby Bedroom
+          aliases:
+            - Mop Sebby’s Bedroom
+            - Mop SebbyBedroom
+        button.eufy_s1_pro_rooms_vacuum_room_7:
+          expose: true
+          name: Vacuum Bathroom
+          room: Bathroom
+        button.eufy_s1_pro_rooms_mop_room_7:
+          expose: true
+          name: Mop Bathroom
+          room: Bathroom
         light.living_room_lights:
           expose: true
           room: Living Room
