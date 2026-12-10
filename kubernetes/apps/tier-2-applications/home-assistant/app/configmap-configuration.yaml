@@ -216,6 +216,7 @@ data:
           aliases:
             - Home Thermostat
             - Ecobee
+            - Heater
         script.vacuum_stop:
           expose: true
           name: Stop Cleaning
