@@ -432,6 +432,17 @@ spec:
             app:
               - path: /config/scripts.yaml
                 subPath: scripts.yaml
+      family-files:
+        enabled: true
+        type: configMap
+        name: home-assistant-family
+        advancedMounts:
+          home-assistant:
+            app:
+              - path: /config/family.yaml
+                subPath: family.yaml
+              - path: /config/family-dashboard.yaml
+                subPath: family-dashboard.yaml
       config-cache:
         type: emptyDir
         globalMounts:

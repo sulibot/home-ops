@@ -127,6 +127,8 @@ data:
           state_class: measurement
 
     homeassistant:
+      packages:
+        family: !include family.yaml
       # The iOS/mobile app persists HA's advertised internal/external URLs from
       # discovery/onboarding. Keep both on the unified app/discovery hostname so
       # the client does not pivot from local split-DNS onto the legacy browser host.
@@ -219,6 +221,18 @@ data:
       report_state: true
       expose_by_default: false
       entity_config:
+        script.vacuum_stop:
+          expose: true
+          name: Stop Cleaning
+        script.vacuum_dock:
+          expose: true
+          name: Dock Vacuum
+        script.family_good_night:
+          expose: true
+          name: Good Night
+        script.family_leaving_home:
+          expose: true
+          name: Leaving Home
         script.after_dinner_vacuuming:
           expose: true
           name: Dinner Vacuum

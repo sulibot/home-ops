@@ -10,3 +10,4 @@ resources:
   - ./configmap-configuration.yaml
   - ./configmap-automations.yaml
   - ./configmap-scripts.yaml
+  - ./configmap-family.yaml

@@ -1,0 +1,765 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: home-assistant-family
+  namespace: default
+data:
+  family.yaml: |
+    lovelace:
+      dashboards:
+        family-home:
+          mode: yaml
+          title: Home
+          icon: mdi:home-heart
+          show_in_sidebar: true
+          require_admin: false
+          filename: family-dashboard.yaml
+    homekit:
+    - name: Family Home
+      port: 21063
+      ip_address: 10.31.0.251
+      advertise_ip:
+      - 10.31.0.251
+      filter:
+        include_entities:
+        - light.living_room_lights
+        - light.dining_room_lights
+        - light.master_bedroom_lights
+        - light.sebby_bedroom_lights
+        - script.after_dinner_vacuuming
+        - script.after_dinner_mopping
+        - script.vacuum_stop
+        - script.vacuum_dock
+        - script.family_good_night
+        - script.family_leaving_home
+    template:
+    - binary_sensor:
+      - name: Family Vacuum Attention
+        unique_id: family_vacuum_attention
+        device_class: problem
+        state: '{{ is_state(''vacuum.eufy_s1_pro_rooms'', ''error'') or (state_attr(''vacuum.eufy_s1_pro_rooms'', ''error_codes'')
+          or []) | count > 0 }}'
+        delay_on: 00:02:00
+      - name: Family Vacuum Low Battery
+        unique_id: family_vacuum_low_battery
+        device_class: battery
+        state: '{{ states(''sensor.eufy_s1_pro_rooms_battery'') | is_number and states(''sensor.eufy_s1_pro_rooms_battery'')
+          | float(100) < 15 and states(''vacuum.eufy_s1_pro_rooms'') in [''cleaning'',''paused'',''idle''] and state_attr(''vacuum.eufy_s1_pro_rooms'',''task'')
+          not in [''charging'',''charged''] }}'
+        delay_on: 00:03:00
+      - name: Family Device Offline
+        unique_id: family_device_offline
+        device_class: problem
+        state: '{{ ([''light.living_room_lights'', ''light.dining_room_lights'', ''light.master_bedroom_lights'', ''light.sebby_bedroom_lights'',
+          ''vacuum.eufy_s1_pro_rooms'', ''climate.home'', ''media_player.living_room'', ''media_player.dining_room'',
+          ''media_player.kitchen_2'', ''media_player.master_bedroom'', ''media_player.sebby_bedroom''] | select(''is_state'',''unavailable'')
+          | list) | count > 0 }}'
+        delay_on: 00:10:00
+        attributes:
+          unavailable_entities: '{{ [''light.living_room_lights'', ''light.dining_room_lights'', ''light.master_bedroom_lights'',
+            ''light.sebby_bedroom_lights'', ''vacuum.eufy_s1_pro_rooms'', ''climate.home'', ''media_player.living_room'',
+            ''media_player.dining_room'', ''media_player.kitchen_2'', ''media_player.master_bedroom'', ''media_player.sebby_bedroom'']
+            | select(''is_state'', ''unavailable'') | list }}'
+    alert:
+      family_vacuum_attention:
+        name: Vacuum needs help
+        entity_id: binary_sensor.family_vacuum_attention
+        state: 'on'
+        repeat:
+        - 60
+        - 240
+        can_acknowledge: true
+        skip_first: false
+        title: Vacuum needs help
+        message: The vacuum reports a problem. Open Home to check it, stop cleaning, or send it to the dock.
+        done_message: Vacuum needs help — resolved.
+        notifiers:
+        - mobile_app_iphone
+        data:
+          tag: family_vacuum_attention
+          url: /family-home/home
+          actions:
+          - action: ACK_HOUSEHOLD_ALERTS
+            title: Acknowledge
+          - action: URI
+            title: Open Home
+            uri: /family-home/home
+      family_vacuum_low_battery:
+        name: Vacuum battery is low
+        entity_id: binary_sensor.family_vacuum_low_battery
+        state: 'on'
+        repeat:
+        - 60
+        - 240
+        can_acknowledge: true
+        skip_first: false
+        title: Vacuum battery is low
+        message: Vacuum battery is {{ states('sensor.eufy_s1_pro_rooms_battery') }}% and it is not charging.
+        done_message: Vacuum battery is low — resolved.
+        notifiers:
+        - mobile_app_iphone
+        data:
+          tag: family_vacuum_low_battery
+          url: /family-home/home
+          actions:
+          - action: ACK_HOUSEHOLD_ALERTS
+            title: Acknowledge
+          - action: URI
+            title: Open Home
+            uri: /family-home/home
+      family_device_offline:
+        name: A home device is offline
+        entity_id: binary_sensor.family_device_offline
+        state: 'on'
+        repeat:
+        - 60
+        - 240
+        can_acknowledge: true
+        skip_first: false
+        title: A home device is offline
+        message: '{% set ns = namespace(names=[]) %}{% for e in state_attr(''binary_sensor.family_device_offline'',''unavailable_entities'')
+          or [] %}{% set ns.names = ns.names + [state_attr(e,''friendly_name'') or e] %}{% endfor %}Unavailable for
+          over 10 minutes: {{ ns.names | join('', '') }}.'
+        done_message: A home device is offline — resolved.
+        notifiers:
+        - mobile_app_iphone
+        data:
+          tag: family_device_offline
+          url: /family-home/home
+          actions:
+          - action: ACK_HOUSEHOLD_ALERTS
+            title: Acknowledge
+          - action: URI
+            title: Open Home
+            uri: /family-home/home
+    automation:
+    - id: family_acknowledge_mobile_alerts
+      alias: Family Acknowledge Mobile Alerts
+      mode: single
+      triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: ACK_HOUSEHOLD_ALERTS
+      actions:
+      - action: script.family_acknowledge_alerts
+  family-dashboard.yaml: |
+    title: Home
+    views:
+    - title: Home
+      path: home
+      icon: mdi:home-heart
+      type: sections
+      max_columns: 3
+      sections:
+      - type: grid
+        cards:
+        - type: heading
+          heading: After dinner
+          icon: mdi:silverware-fork-knife
+          heading_style: title
+        - type: markdown
+          content: '**Dining room → kitchen**
+
+
+            One pass, in that order. Choose vacuum or mop.'
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Dinner Vacuum
+            icon: mdi:robot-vacuum
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.after_dinner_vacuuming
+              confirmation:
+                text: Start vacuuming the dining room, then the kitchen?
+            hold_action:
+              action: more-info
+            entity: script.after_dinner_vacuuming
+          - type: button
+            name: Dinner Mop
+            icon: mdi:water
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.after_dinner_mopping
+              confirmation:
+                text: Start mopping the dining room, then the kitchen?
+            hold_action:
+              action: more-info
+            entity: script.after_dinner_mopping
+        - type: tile
+          entity: vacuum.eufy_s1_pro_rooms
+          name: Vacuum
+          state_content:
+          - state
+          - task
+        - &id001
+          type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Stop cleaning
+            icon: mdi:stop-circle
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.vacuum_stop
+            hold_action:
+              action: more-info
+            entity: script.vacuum_stop
+          - type: button
+            name: Return to dock
+            icon: mdi:home-import-outline
+            show_state: false
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.vacuum_dock
+            hold_action:
+              action: more-info
+            entity: script.vacuum_dock
+      - type: grid
+        cards:
+        - type: heading
+          heading: Lights
+          icon: mdi:lightbulb-group
+          heading_style: title
+        - type: tile
+          entity: light.living_room_lights
+          name: Living room
+          features:
+          - type: light-brightness
+        - type: tile
+          entity: light.dining_room_lights
+          name: Dining room
+          features:
+          - type: light-brightness
+        - type: tile
+          entity: light.master_bedroom_lights
+          name: Master bedroom
+          features:
+          - type: light-brightness
+        - type: tile
+          entity: light.sebby_bedroom_lights
+          name: Sebby bedroom
+          features:
+          - type: light-brightness
+      - type: grid
+        cards:
+        - type: heading
+          heading: Settle in · head out
+          icon: mdi:home-heart
+          heading_style: title
+        - type: button
+          name: Good Night
+          icon: mdi:weather-night
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.family_good_night
+            confirmation:
+              text: Turn off shared-room lights and music? Bedroom lights and music stay as they are.
+          hold_action:
+            action: more-info
+          entity: script.family_good_night
+        - type: button
+          name: Leaving Home
+          icon: mdi:home-export-outline
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.family_leaving_home
+            confirmation:
+              text: Turn off room lights and stop music?
+          hold_action:
+            action: more-info
+          entity: script.family_leaving_home
+        - type: tile
+          entity: climate.home
+          name: Temperature
+        - type: markdown
+          content: '**Good Night** quiets shared rooms and leaves bedrooms alone.
+
+
+            **Leaving Home** turns off lights and music.'
+      - type: grid
+        cards:
+        - type: heading
+          heading: Needs attention
+          icon: mdi:bell-outline
+          heading_style: title
+        - type: conditional
+          conditions:
+          - condition: state
+            entity: binary_sensor.family_vacuum_attention
+            state: 'off'
+          - condition: state
+            entity: binary_sensor.family_vacuum_low_battery
+            state: 'off'
+          - condition: state
+            entity: binary_sensor.family_device_offline
+            state: 'off'
+          card:
+            type: markdown
+            content: All clear. The monitored home devices are available.
+        - type: entities
+          show_header_toggle: false
+          entities:
+          - entity: binary_sensor.family_vacuum_attention
+            name: Vacuum problem
+          - entity: binary_sensor.family_vacuum_low_battery
+            name: Vacuum battery
+          - entity: binary_sensor.family_device_offline
+            name: Offline devices
+        - type: button
+          name: Acknowledge alerts
+          icon: mdi:check-all
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.family_acknowledge_alerts
+          hold_action:
+            action: more-info
+          entity: script.family_acknowledge_alerts
+        - type: markdown
+          content: Alerts go to your iPhone after a short delay. Acknowledging stops reminders until that issue clears.
+    - title: Clean
+      path: clean
+      icon: mdi:robot-vacuum
+      type: sections
+      max_columns: 3
+      sections:
+      - type: grid
+        cards:
+        - type: heading
+          heading: Cleaning
+          icon: mdi:robot-vacuum
+          heading_style: title
+        - type: tile
+          entity: vacuum.eufy_s1_pro_rooms
+          name: Vacuum
+        - *id001
+        - type: markdown
+          content: Choose a room below. Each action explicitly selects vacuum or mop mode.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Living Room
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_0
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_0
+              confirmation:
+                text: Vacuum Living Room? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_0
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_0
+              confirmation:
+                text: Mop Living Room? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Master Bedroom
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_1
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_1
+              confirmation:
+                text: Vacuum Master Bedroom? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_1
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_1
+              confirmation:
+                text: Mop Master Bedroom? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Master Bathroom
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_2
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_2
+              confirmation:
+                text: Vacuum Master Bathroom? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_2
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_2
+              confirmation:
+                text: Mop Master Bathroom? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Kitchen
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_3
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_3
+              confirmation:
+                text: Vacuum Kitchen? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_3
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_3
+              confirmation:
+                text: Mop Kitchen? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Dining Room
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_4
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_4
+              confirmation:
+                text: Vacuum Dining Room? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_4
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_4
+              confirmation:
+                text: Mop Dining Room? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Hallway
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_5
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_5
+              confirmation:
+                text: Vacuum Hallway? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_5
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_5
+              confirmation:
+                text: Mop Hallway? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Sebby Bedroom
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_6
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_6
+              confirmation:
+                text: Vacuum Sebby Bedroom? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_6
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_6
+              confirmation:
+                text: Mop Sebby Bedroom? This may replace the current cleaning task.
+      - type: grid
+        cards:
+        - type: heading
+          heading: Bathroom
+          icon: mdi:floor-plan
+          heading_style: title
+        - type: grid
+          columns: 2
+          square: false
+          cards:
+          - type: button
+            name: Vacuum
+            icon: mdi:robot-vacuum
+            entity: button.eufy_s1_pro_rooms_vacuum_room_7
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_vacuum_room_7
+              confirmation:
+                text: Vacuum Bathroom? This may replace the current cleaning task.
+          - type: button
+            name: Mop
+            icon: mdi:water
+            entity: button.eufy_s1_pro_rooms_mop_room_7
+            tap_action:
+              action: perform-action
+              perform_action: button.press
+              target:
+                entity_id: button.eufy_s1_pro_rooms_mop_room_7
+              confirmation:
+                text: Mop Bathroom? This may replace the current cleaning task.
+    - title: Music
+      path: music
+      icon: mdi:music
+      type: sections
+      max_columns: 3
+      sections:
+      - type: grid
+        cards:
+        - type: heading
+          heading: Living room
+          icon: mdi:music
+          heading_style: title
+        - type: media-control
+          entity: media_player.living_room
+        - type: button
+          name: Play KQED
+          icon: mdi:radio
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.kqed_radio_living_room
+          hold_action:
+            action: more-info
+          entity: script.kqed_radio_living_room
+      - type: grid
+        cards:
+        - type: heading
+          heading: Kitchen
+          icon: mdi:music
+          heading_style: title
+        - type: media-control
+          entity: media_player.kitchen_2
+        - type: button
+          name: Play KQED
+          icon: mdi:radio
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.kqed_radio_kitchen
+          hold_action:
+            action: more-info
+          entity: script.kqed_radio_kitchen
+      - type: grid
+        cards:
+        - type: heading
+          heading: Dining room
+          icon: mdi:music
+          heading_style: title
+        - type: media-control
+          entity: media_player.dining_room
+        - type: button
+          name: Play KQED
+          icon: mdi:radio
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.kqed_radio_dining_room
+          hold_action:
+            action: more-info
+          entity: script.kqed_radio_dining_room
+      - type: grid
+        cards:
+        - type: heading
+          heading: Master bedroom
+          icon: mdi:music
+          heading_style: title
+        - type: media-control
+          entity: media_player.master_bedroom
+        - type: button
+          name: Play KQED
+          icon: mdi:radio
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.kqed_radio_master_bedroom
+          hold_action:
+            action: more-info
+          entity: script.kqed_radio_master_bedroom
+      - type: grid
+        cards:
+        - type: heading
+          heading: Sebby bedroom
+          icon: mdi:music
+          heading_style: title
+        - type: media-control
+          entity: media_player.sebby_bedroom
+        - type: button
+          name: Play KQED
+          icon: mdi:radio
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.kqed_radio_sebby_bedroom
+          hold_action:
+            action: more-info
+          entity: script.kqed_radio_sebby_bedroom
+      - type: grid
+        cards:
+        - type: heading
+          heading: Sleep & quiet
+          icon: mdi:weather-night
+          heading_style: title
+        - type: button
+          name: Sebby sleep music
+          icon: mdi:music-note
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.sebby_sleep_music
+          hold_action:
+            action: more-info
+          entity: script.sebby_sleep_music
+        - type: button
+          name: Sebby white noise
+          icon: mdi:waveform
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.sebby_white_noise
+          hold_action:
+            action: more-info
+          entity: script.sebby_white_noise
+        - type: button
+          name: Stop all music
+          icon: mdi:stop
+          show_state: false
+          tap_action:
+            action: perform-action
+            perform_action: script.turn_on
+            target:
+              entity_id: script.stop_all_music
+          hold_action:
+            action: more-info
+          entity: script.stop_all_music

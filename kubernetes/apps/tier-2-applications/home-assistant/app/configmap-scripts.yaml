@@ -291,3 +291,67 @@ data:
         - action: script.after_dinner_cleaning
           data:
             clean_type: mop
+
+    vacuum_stop:
+      alias: Stop Cleaning
+      icon: mdi:stop-circle
+      mode: single
+      sequence:
+      - action: vacuum.stop
+        target:
+          entity_id: vacuum.eufy_s1_pro_rooms
+    vacuum_dock:
+      alias: Dock Vacuum
+      icon: mdi:home-import-outline
+      mode: single
+      sequence:
+      - action: vacuum.return_to_base
+        target:
+          entity_id: vacuum.eufy_s1_pro_rooms
+    family_good_night:
+      alias: Good Night
+      description: Turn off shared-room lights and shared-room music; leave bedrooms as they are.
+      icon: mdi:weather-night
+      mode: single
+      sequence:
+      - action: light.turn_off
+        target:
+          entity_id:
+          - light.living_room_lights
+          - light.dining_room_lights
+        continue_on_error: true
+      - action: media_player.media_stop
+        target:
+          entity_id:
+          - media_player.living_room
+          - media_player.dining_room
+          - media_player.kitchen_2
+          - media_player.patio
+        continue_on_error: true
+    family_leaving_home:
+      alias: Leaving Home
+      description: Turn off room lights and stop music. Does not start cleaning or change the thermostat.
+      icon: mdi:home-export-outline
+      mode: single
+      sequence:
+      - action: light.turn_off
+        target:
+          entity_id:
+          - light.living_room_lights
+          - light.dining_room_lights
+          - light.master_bedroom_lights
+          - light.sebby_bedroom_lights
+        continue_on_error: true
+      - action: script.stop_all_music
+        continue_on_error: true
+    family_acknowledge_alerts:
+      alias: Acknowledge Home Alerts
+      icon: mdi:check-all
+      mode: single
+      sequence:
+      - action: alert.turn_off
+        target:
+          entity_id:
+          - alert.family_vacuum_attention
+          - alert.family_vacuum_low_battery
+          - alert.family_device_offline
