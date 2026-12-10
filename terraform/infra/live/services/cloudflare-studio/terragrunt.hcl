@@ -9,8 +9,13 @@ include "root" {
 # studio/worker/wrangler.toml). This unit owns:
 #   - the Access application that puts the whole host behind the owner's email
 #     (30-day session, so a phone is not asked often);
-#   - a bypass application for /w/* (tester walk pages) and /api/walk/* (walk
-#     marks, checked by a token inside the Worker), open to everyone;
+#   - a bypass application for /w/* (tester walk pages), /api/walk/* (walk
+#     marks, checked by a token inside the Worker) and /api/hook/* (GitHub
+#     webhooks, checked by an HMAC secret inside the Worker), open to everyone;
+#   - event-driven starts (2026-12-10): the webhook secret, the push webhooks
+#     on the product repos that send merges to the Worker, and the handbook
+#     Actions secret/variable that let a build start the "Studio: start next
+#     step" scheduled task (see studio/CONTRACT.md section 6 in the handbook);
 #   - the Cloudflare API token the workflow deploys with (Workers Scripts:
 #     Edit on the Sulibot account, nothing else);
 #   - sulibot/handbook's Actions secrets CLOUDFLARE_API_TOKEN,
@@ -30,6 +35,15 @@ include "root" {
 # Edit", "Account > Workers Scripts: Edit", "Zone > DNS: Edit" and "Zone >
 # Workers Routes: Edit" on sulibot.com (the last two for the custom domain), and
 # "User > API Tokens: Edit" (to create the deploy token below).
+#
+# EVENT-DRIVEN STARTS (2026-12-10) need:
+#   - github_handbook_actions_token widened (edit the token on GitHub; the value
+#     does not change): add repositories sulibot/todo, sulibot/onward and
+#     sulibot/tablethread, and Repository permission Webhooks: read and write.
+#   - sops key studio_fire_token: the API token of the claude.ai scheduled task
+#     "Studio: start next step" (claude.ai/code/routines > the task > Edit >
+#     Trigger + > API > Generate token; shown once). 1Password: "Studio start
+#     next step (API token)".
 #
 # NEW SOPS KEYS (add all four to terraform/infra/live/common/secrets.sops.yaml):
 #   github_handbook_actions_token  fine-grained GitHub token, repository
@@ -95,6 +109,7 @@ terraform {
     cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
     sops       = { source = "carlpett/sops",         version = "~> 1.4.0" }
     github     = { source = "integrations/github",   version = "~> 6.0" }
+    random     = { source = "hashicorp/random",      version = "~> 3.6" }
   }
 }
 
@@ -193,6 +208,8 @@ resource "cloudflare_zero_trust_access_application" "studio_walk_bypass" {
     { type = "public", uri = "https://$${local.hostname}/w/*" },
     { type = "public", uri = "https://$${local.hostname}/api/walk" },
     { type = "public", uri = "https://$${local.hostname}/api/walk/*" },
+    { type = "public", uri = "https://$${local.hostname}/api/hook" },
+    { type = "public", uri = "https://$${local.hostname}/api/hook/*" },
   ]
   policies = [{
     name       = "Bypass walk pages and marks"
@@ -269,6 +286,56 @@ resource "github_actions_variable" "access_aud" {
   repository    = "handbook"
   variable_name = "ACCESS_AUD"
   value         = cloudflare_zero_trust_access_application.studio.aud
+}
+
+# ---------------------------------------------------------------------------
+# Event-driven starts
+# ---------------------------------------------------------------------------
+
+# A merge to a product's main branch sends a push webhook to the Worker, which
+# starts a Studio build; the build starts Claude on anything new. Keep the repo
+# list aligned with studio/products.json in sulibot/handbook.
+locals {
+  product_repos = ["todo", "onward", "tablethread"]
+  # The scheduled task's id is not a secret; its token is.
+  fire_url = "https://api.anthropic.com/v1/claude_code/routines/trig_012uADVXcU66DHofYbk59eUo/fire"
+}
+
+resource "random_password" "webhook" {
+  length  = 40
+  special = false
+}
+
+resource "github_repository_webhook" "studio" {
+  for_each   = toset(local.product_repos)
+  repository = each.value
+  events     = ["push"]
+  active     = true
+  configuration {
+    url          = "https://$${local.hostname}/api/hook/github"
+    content_type = "json"
+    secret       = random_password.webhook.result
+    insecure_ssl = false
+  }
+}
+
+# Set as the Worker's WEBHOOK_SECRET on every deploy.
+resource "github_actions_secret" "studio_webhook_secret" {
+  repository      = "handbook"
+  secret_name     = "STUDIO_WEBHOOK_SECRET"
+  plaintext_value = random_password.webhook.result
+}
+
+resource "github_actions_variable" "studio_fire_url" {
+  repository    = "handbook"
+  variable_name = "STUDIO_FIRE_URL"
+  value         = local.fire_url
+}
+
+resource "github_actions_secret" "studio_fire_token" {
+  repository      = "handbook"
+  secret_name     = "STUDIO_FIRE_TOKEN"
+  plaintext_value = data.sops_file.secrets.data["studio_fire_token"]
 }
 
 output "github_deploy_token" {

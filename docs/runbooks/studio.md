@@ -61,6 +61,27 @@ the Worker checks the walk token itself.
 - Signed in as the owner, the site loads and a write (an owner action) works.
 - `curl -I https://studio.sockt.app` answers 302 to `https://studio.sulibot.com`.
 
+## Event-driven starts (added 2026-12-10)
+
+Merges and Studio writes start Claude right away; see studio/CONTRACT.md
+section 6 in sulibot/handbook. One time:
+
+1. On claude.ai/code/routines open the scheduled task "Studio: start next
+   step", Edit > Trigger + > API > Generate token. Save the token (shown once)
+   in 1Password as "Studio start next step (API token)".
+2. Edit the fine-grained token `github_handbook_actions_token` on GitHub: add
+   repositories sulibot/todo, sulibot/onward, sulibot/tablethread and the
+   Repository permission Webhooks: read and write. Its value does not change.
+3. Add the API token to sops as `studio_fire_token`, then apply
+   `cloudflare-studio`. It adds the /api/hook bypass, the push webhooks on the
+   three product repos, and the handbook secrets STUDIO_WEBHOOK_SECRET and
+   STUDIO_FIRE_TOKEN and variable STUDIO_FIRE_URL.
+4. Run the handbook `studio` workflow once, so the Worker gets WEBHOOK_SECRET.
+
+Check: each product repo's Settings > Webhooks shows a green ping to
+`https://studio.sulibot.com/api/hook/github`; a merge in sulibot/todo starts a
+`studio` run (event `repository_dispatch`) within a minute.
+
 ## Later
 
 - Rotate the deploy token: taint `cloudflare_api_token.github_deploy`, apply.
