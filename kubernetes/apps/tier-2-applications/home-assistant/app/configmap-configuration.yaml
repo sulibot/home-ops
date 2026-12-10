@@ -217,6 +217,7 @@ data:
             - Home Thermostat
             - Ecobee
             - Heater
+            - Heat
         script.vacuum_stop:
           expose: true
           name: Stop Cleaning
