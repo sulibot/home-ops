@@ -274,7 +274,7 @@ spec:
           app:
             image:
               repository: ghcr.io/home-operations/home-assistant
-              tag: 2026.11.1@sha256:c129b1e4190273254d93d413fe2a083233c9202d84cb08f84dddb01861df432e
+              tag: 2026.12.1@sha256:36c8e684994cbb657d9c263336a3b67c994fe7b995e2084aba00e75f3c1be00c
             env:
               TZ: America/Los_Angeles
               PYTHONPATH: /config/.venv/lib/python3.14/site-packages
