@@ -236,26 +236,267 @@ data:
           heading: Lights
           icon: mdi:lightbulb-group
           heading_style: title
-        - type: tile
-          entity: light.living_room_lights
-          name: Living room
-          features:
-          - type: light-brightness
-        - type: tile
-          entity: light.dining_room_lights
-          name: Dining room
-          features:
-          - type: light-brightness
-        - type: tile
-          entity: light.master_bedroom_lights
-          name: Master bedroom
-          features:
-          - type: light-brightness
-        - type: tile
-          entity: light.sebby_bedroom_lights
-          name: Sebby bedroom
-          features:
-          - type: light-brightness
+        - type: vertical-stack
+          cards:
+          - type: tile
+            entity: light.living_room_lights
+            name: Living room
+            tap_action:
+              action: toggle
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            icon_tap_action:
+              action: toggle
+            icon_hold_action:
+              action: none
+            features:
+            - type: light-brightness
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+            - type: button
+              name: Warm
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.kajplats_e26_ws_globe_1600lm_2
+                  - light.kajplats_e26_ws_globe_1600lm_3
+                  - light.kajplats_e26_ws_globe_1600lm_4
+                data:
+                  color_temp_kelvin: 2700
+              hold_action:
+                action: none
+            - type: button
+              name: Neutral
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.kajplats_e26_ws_globe_1600lm_2
+                  - light.kajplats_e26_ws_globe_1600lm_3
+                  - light.kajplats_e26_ws_globe_1600lm_4
+                data:
+                  color_temp_kelvin: 4000
+              hold_action:
+                action: none
+            - type: button
+              name: Cool
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.kajplats_e26_ws_globe_1600lm_2
+                  - light.kajplats_e26_ws_globe_1600lm_3
+                  - light.kajplats_e26_ws_globe_1600lm_4
+                data:
+                  color_temp_kelvin: 6500
+              hold_action:
+                action: none
+        - type: vertical-stack
+          cards:
+          - type: tile
+            entity: light.dining_room_lights
+            name: Dining room
+            tap_action:
+              action: toggle
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            icon_tap_action:
+              action: toggle
+            icon_hold_action:
+              action: none
+            features:
+            - type: light-brightness
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+            - type: button
+              name: Warm
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.dining_room_lights
+                data:
+                  color_temp_kelvin: 2700
+              hold_action:
+                action: none
+            - type: button
+              name: Neutral
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.dining_room_lights
+                data:
+                  color_temp_kelvin: 4000
+              hold_action:
+                action: none
+            - type: button
+              name: Cool
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.dining_room_lights
+                data:
+                  color_temp_kelvin: 6500
+              hold_action:
+                action: none
+        - type: vertical-stack
+          cards:
+          - type: tile
+            entity: light.master_bedroom_lights
+            name: Master bedroom
+            tap_action:
+              action: toggle
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            icon_tap_action:
+              action: toggle
+            icon_hold_action:
+              action: none
+            features:
+            - type: light-brightness
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+            - type: button
+              name: Warm
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.kajplats_e26_ws_globe_1600lm
+                  - light.kajplats_e26_ws_globe_1600lm_5
+                data:
+                  color_temp_kelvin: 2700
+              hold_action:
+                action: none
+            - type: button
+              name: Neutral
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.kajplats_e26_ws_globe_1600lm
+                  - light.kajplats_e26_ws_globe_1600lm_5
+                data:
+                  color_temp_kelvin: 4000
+              hold_action:
+                action: none
+            - type: button
+              name: Cool
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.kajplats_e26_ws_globe_1600lm
+                  - light.kajplats_e26_ws_globe_1600lm_5
+                data:
+                  color_temp_kelvin: 6500
+              hold_action:
+                action: none
+        - type: vertical-stack
+          cards:
+          - type: tile
+            entity: light.sebby_bedroom_lights
+            name: Sebby bedroom
+            tap_action:
+              action: toggle
+            hold_action:
+              action: none
+            double_tap_action:
+              action: none
+            icon_tap_action:
+              action: toggle
+            icon_hold_action:
+              action: none
+            features:
+            - type: light-brightness
+          - type: grid
+            columns: 3
+            square: false
+            cards:
+            - type: button
+              name: Warm
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.sebby_bedroom_lights
+                data:
+                  color_temp_kelvin: 2700
+              hold_action:
+                action: none
+            - type: button
+              name: Neutral
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.sebby_bedroom_lights
+                data:
+                  color_temp_kelvin: 4000
+              hold_action:
+                action: none
+            - type: button
+              name: Cool
+              show_icon: false
+              show_state: false
+              tap_action:
+                action: perform-action
+                perform_action: light.turn_on
+                target:
+                  entity_id:
+                  - light.sebby_bedroom_lights
+                data:
+                  color_temp_kelvin: 6500
+              hold_action:
+                action: none
       - type: grid
         cards:
         - type: heading
