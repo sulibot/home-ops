@@ -2,17 +2,20 @@ include "root" {
   path = find_in_parent_folders("root.hcl")
 }
 
-# Short links to Studio, the owner's product dashboard (a private claude.ai
-# artifact): studio.sulibot.com and studio.sockt.app both answer with a 302 to
-# the artifact. 302 rather than 301 so browsers never cache the target; if the
-# artifact moves, change `target` here and apply.
+# Short link to Studio, the owner's product dashboard: studio.sockt.app answers
+# with a 302 to https://studio.sulibot.com (the Worker site, services/
+# cloudflare-studio). 302 rather than 301 so browsers never cache the target.
+# studio.sulibot.com itself used to redirect to a claude.ai artifact from here;
+# that rule and its placeholder record are retired (see ORDER), but this unit
+# still owns the sulibot.com entrypoint ruleset, now with no rules.
 #
-# Each name is a proxied placeholder A record (TEST-NET-1, never contacted while
-# proxied, same pattern as cloudflare-sulibot-review) plus a rule in the zone's
-# dynamic-redirect entrypoint ruleset (phase http_request_dynamic_redirect).
+# studio.sockt.app is a proxied placeholder A record (TEST-NET-1, never
+# contacted while proxied, same pattern as cloudflare-sulibot-review) plus a rule
+# in the zone's dynamic-redirect entrypoint ruleset (phase
+# http_request_dynamic_redirect).
 #
 # OWNERSHIP OF THE ENTRYPOINTS: a zone has exactly one entrypoint ruleset per
-# phase, and this unit now owns both zones' dynamic-redirect entrypoints. Any
+# phase, and this unit owns both zones' dynamic-redirect entrypoints. Any
 # later redirect in sulibot.com or sockt.app (for example the Podium legacy
 # names noted in cloudflare-sulibot-review) is added as another rule here, not
 # as a second cloudflare_ruleset elsewhere, which would fight this one.
@@ -22,11 +25,19 @@ include "root" {
 # Edit" and "Zone > DNS: Edit" on both sulibot.com and sockt.app (sockt.app may
 # not be in the token's zone list at all yet).
 #
-# ADOPTION: studio.sulibot.com (record and redirect) and the studio.sockt.app
-# record were created by hand in the dashboard on 2026-11-30; the import blocks
-# below adopt them on the first apply instead of failing with "already exists".
-# An import block for a resource already in state is a no-op. The sockt.app
-# redirect has no entrypoint yet, so this unit creates it.
+# ORDER: apply after the first deploy of the Studio Worker, before flipping
+# studio_worker_exists in services/cloudflare-studio. Applying deletes the
+# studio.sulibot.com placeholder record (the record's resource instance leaves
+# the plan when its key leaves `records`, so state is cleaned and nothing else is
+# destroyed) and empties its redirect rule, which frees the hostname for the
+# Worker's custom domain. studio.sulibot.com is unreachable between this apply
+# and the next apply of cloudflare-studio.
+#
+# ADOPTION: the studio.sockt.app record was created by hand in the dashboard on
+# 2026-11-30; the import blocks below adopt it and the sulibot.com entrypoint on
+# the first apply instead of failing with "already exists". An import block for a
+# resource already in state is a no-op. The sockt.app redirect has no entrypoint
+# yet, so this unit creates it.
 #
 # external-dns also manages sulibot.com, but with policy sync it only reaps
 # records it owns through its k8s.-prefixed TXTs, so it leaves these alone.
@@ -71,7 +82,7 @@ variable "region" {
 }
 
 locals {
-  target = "https://claude.ai/artifact/Gygde58kir3Jdegui6iMeR"
+  target = "https://studio.sulibot.com"
 
   # nonsensitive() for the same reason as cloudflare-email-dns: the zone ID
   # arrives from sops, OpenTofu refuses a sensitive import id, and a zone ID is
@@ -80,17 +91,22 @@ locals {
   zones = {
     sulibot = {
       zone_id = nonsensitive(data.sops_file.secrets.data["cloudflare_zone_id"])
-      host    = "studio.sulibot.com"
+      # No redirect: studio.sulibot.com is the Worker site now. The entrypoint
+      # stays here, empty, so this unit keeps owning it.
+      host = null
     }
     sockt = {
       zone_id = "be63abe1e9a3b2081ded7fdee1469182"
       host    = "studio.sockt.app"
     }
   }
+
+  # Only zones with a short link get a placeholder record.
+  records = { for k, z in local.zones : k => z if z.host != null }
 }
 
 resource "cloudflare_dns_record" "studio" {
-  for_each = local.zones
+  for_each = local.records
 
   zone_id = each.value.zone_id
   name    = each.value.host
@@ -109,10 +125,10 @@ resource "cloudflare_ruleset" "dynamic_redirect" {
   kind    = "zone"
   phase   = "http_request_dynamic_redirect"
 
-  rules = [{
+  rules = [for host in compact([each.value.host]) : {
     ref         = "studio"
-    description = "$${each.value.host} to Studio"
-    expression  = "(http.host eq \"$${each.value.host}\")"
+    description = "$${host} to Studio"
+    expression  = "(http.host eq \"$${host}\")"
     action      = "redirect"
     enabled     = true
     action_parameters = {
@@ -130,11 +146,6 @@ resource "cloudflare_ruleset" "dynamic_redirect" {
 }
 
 import {
-  to = cloudflare_dns_record.studio["sulibot"]
-  id = "$${local.zones.sulibot.zone_id}/d5c87930f56b0914531a97505ddd9bb4"
-}
-
-import {
   to = cloudflare_dns_record.studio["sockt"]
   id = "$${local.zones.sockt.zone_id}/9dbd3235397c99da37c0126e80945ace"
 }
@@ -145,7 +156,7 @@ import {
 }
 
 output "short_links" {
-  value = [for z in local.zones : "https://$${z.host}"]
+  value = [for z in local.records : "https://$${z.host}"]
 }
 EOF
 }
