@@ -514,6 +514,26 @@ data:
       - service: light.turn_off
         target:
           entity_id: light.sebby_bedroom_lights
+    - id: adaptive_lighting_daily_manual_override_reset
+      alias: Adaptive Lighting Daily Manual Override Reset
+      description: Clear yesterday's manual choices at 5 AM without turning on lights.
+      mode: single
+      trigger:
+      - platform: time
+        at: '05:00:00'
+      action:
+      - repeat:
+          for_each:
+          - switch.adaptive_lighting_living_room
+          - switch.adaptive_lighting_master_bedroom
+          - switch.adaptive_lighting_sebby_bedroom
+          - switch.adaptive_lighting_dining_room
+          sequence:
+          - service: adaptive_lighting.set_manual_control
+            continue_on_error: true
+            data:
+              entity_id: "{{ repeat.item }}"
+              manual_control: false
     - id: adaptive_lighting_disable_brightness_after_start
       alias: Adaptive Lighting Disable Brightness After Start
       mode: single
