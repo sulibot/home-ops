@@ -226,3 +226,68 @@ data:
               - media_player.patio
               - media_player.sebby_bedroom
               - media_player.sebby_bedroom_rear
+
+    after_dinner_cleaning:
+      alias: After Dinner Cleaning Coordinator
+      description: Clean Dining Room then Kitchen on Map2, without interrupting another task.
+      mode: single
+      max_exceeded: warning
+      fields:
+        clean_type:
+          required: true
+          selector:
+            select:
+              options: [vacuum, mop]
+      sequence:
+        - if:
+            - condition: template
+              value_template: >-
+                {{ clean_type not in ['vacuum', 'mop']
+                   or state_attr('vacuum.eufy_s1_pro_rooms', 'map_id') != 2
+                   or 'Dining Room' not in ((state_attr('vacuum.eufy_s1_pro_rooms', 'rooms') or []) | map(attribute='name') | list)
+                   or 'Kitchen' not in ((state_attr('vacuum.eufy_s1_pro_rooms', 'rooms') or []) | map(attribute='name') | list) }}
+          then:
+            - stop: After-dinner cleaning requires Map2 with Dining Room and Kitchen labels.
+              error: true
+        - if:
+            - condition: template
+              value_template: >-
+                {{ states('vacuum.eufy_s1_pro_rooms') not in ['idle', 'docked']
+                   or state_attr('vacuum.eufy_s1_pro_rooms', 'task') in ['washing mop', 'drying mop']
+                   or (state_attr('vacuum.eufy_s1_pro_rooms', 'cleaning_rooms') or []) | count > 0
+                   or (state_attr('vacuum.eufy_s1_pro_rooms', 'error_codes') or []) | count > 0 }}
+          then:
+            - stop: The vacuum is busy, unavailable, or reporting an error. Finish or stop its current task first.
+              error: true
+        - action: eufy_clean_rooms.clean_rooms
+          target:
+            entity_id: vacuum.eufy_s1_pro_rooms
+          data:
+            rooms: [Dining Room, Kitchen]
+            clean_type: "{{ clean_type }}"
+            fan_speed: Standard
+            mop_level: medium
+            clean_times: 1
+        - wait_template: "{{ is_state('vacuum.eufy_s1_pro_rooms', 'cleaning') or state_attr('vacuum.eufy_s1_pro_rooms', 'task') == 'washing mop' }}"
+          timeout: "00:02:00"
+          continue_on_timeout: false
+
+    after_dinner_vacuuming:
+      alias: After Dinner Vacuuming
+      description: Vacuum Dining Room first, then Kitchen, once.
+      icon: mdi:robot-vacuum
+      mode: single
+      sequence:
+        - action: script.after_dinner_cleaning
+          data:
+            clean_type: vacuum
+
+    after_dinner_mopping:
+      alias: After Dinner Mopping
+      description: Mop Dining Room first, then Kitchen, once.
+      icon: mdi:water
+      mode: single
+      sequence:
+        - action: script.after_dinner_cleaning
+          data:
+            clean_type: mop

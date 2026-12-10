@@ -219,6 +219,16 @@ data:
       report_state: true
       expose_by_default: false
       entity_config:
+        script.after_dinner_vacuuming:
+          expose: true
+          name: After Dinner Vacuuming
+          aliases:
+            - After Dinner Vacuum
+        script.after_dinner_mopping:
+          expose: true
+          name: After Dinner Mopping
+          aliases:
+            - After Dinner Mop
         vacuum.eufy_s1_pro_rooms:
           expose: true
           name: Eufy Vacuum
@@ -242,12 +252,14 @@ data:
             - Living Room TV Right
         light.kajplats_e26_ws_globe_1600lm_3:
           expose: true
+          name: Couch Left
           room: Living Room
           aliases:
             - Couch Left
             - Living Room Couch Left
         light.kajplats_e26_ws_globe_1600lm_4:
           expose: true
+          name: Couch Right
           room: Living Room
           aliases:
             - Couch Right
@@ -261,12 +273,14 @@ data:
             - Master Bedroom Lights
         light.kajplats_e26_ws_globe_1600lm:
           expose: true
+          name: Bed Left
           room: Master Bedroom
           aliases:
             - Bed Left
             - Master Bedroom Bed Left
         light.kajplats_e26_ws_globe_1600lm_5:
           expose: true
+          name: Bed Right
           room: Master Bedroom
           aliases:
             - Bed Right
@@ -286,12 +300,14 @@ data:
             - Sebby Bedroom Standing Lamp
         light.kajplats_e26_ws_globe_1600lm_6:
           expose: true
+          name: Sofa Left
           room: Sebby Bedroom
           aliases:
             - Sofa Left
             - Sebby Bedroom Sofa Left
         light.kajplats_e26_ws_globe_1600lm_7:
           expose: true
+          name: Sofa Right
           room: Sebby Bedroom
           aliases:
             - Sofa Right
@@ -322,6 +338,7 @@ data:
           expose: false
         light.desk_lamp:
           expose: true
+          name: Dining Room Desk Lamp
           room: Dining Room
           aliases:
             - Dining Room Desk Lamp
