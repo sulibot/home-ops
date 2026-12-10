@@ -115,7 +115,7 @@ locals {
   # workflow), and after services/cloudflare-studio-redirect has removed the old
   # studio.sulibot.com record. Cloudflare refuses a custom domain for a script
   # that does not exist yet.
-  studio_worker_exists = false
+  studio_worker_exists = true
 
   # The owner's address: the same literal cloudflare-sockt-app uses for its mail
   # forwarding. It is not taken from cf_access_allowed_emails, which lists
