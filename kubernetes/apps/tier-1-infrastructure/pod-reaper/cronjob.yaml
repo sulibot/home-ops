@@ -28,7 +28,7 @@ spec:
           serviceAccountName: pod-reaper
           containers:
             - name: pod-reaper
-              image: alpine/k8s:1.37.2
+              image: alpine/k8s:1.37.3
               command: ["bash", "/scripts/pod-reaper.sh"]
               env:
                 - name: AUTO_FIX
