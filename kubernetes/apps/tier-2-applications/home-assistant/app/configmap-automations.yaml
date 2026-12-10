@@ -577,13 +577,10 @@ data:
         - wed
         - thu
         - fri
+      # Do not clear a manual lighting choice at the scheduled handoff.
+      - condition: template
+        value_template: "{{ (state_attr('switch.adaptive_lighting_sebby_bedroom', 'manual_control') or []) | count == 0 }}"
       action:
-      - service: adaptive_lighting.set_manual_control
-        data:
-          entity_id: switch.adaptive_lighting_sebby_bedroom
-          lights:
-          - light.sebby_bedroom_lights
-          manual_control: false
       - service: adaptive_lighting.apply
         data:
           entity_id: switch.adaptive_lighting_sebby_bedroom

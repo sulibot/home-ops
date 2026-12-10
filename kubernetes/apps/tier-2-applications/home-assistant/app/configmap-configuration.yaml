@@ -514,6 +514,7 @@ data:
         # Manual changes pause all adaptation until the lights cycle off/on.
         take_over_control_mode: pause_all
         autoreset_control_seconds: 0
+        reset_manual_control_on_sleep_mode_change: false
         detect_non_ha_changes: false
       - name: master_bedroom
         lights:
@@ -526,6 +527,7 @@ data:
         # Manual changes pause all adaptation until the lights cycle off/on.
         take_over_control_mode: pause_all
         autoreset_control_seconds: 0
+        reset_manual_control_on_sleep_mode_change: false
         detect_non_ha_changes: false
       - name: sebby_bedroom
         lights:
@@ -537,6 +539,7 @@ data:
         # Manual changes pause all adaptation until the lights cycle off/on.
         take_over_control_mode: pause_all
         autoreset_control_seconds: 0
+        reset_manual_control_on_sleep_mode_change: false
         detect_non_ha_changes: false
       - name: dining_room
         lights:
@@ -548,6 +551,7 @@ data:
         # Manual changes pause all adaptation until the lights cycle off/on.
         take_over_control_mode: pause_all
         autoreset_control_seconds: 0
+        reset_manual_control_on_sleep_mode_change: false
         detect_non_ha_changes: false
 
     template:
