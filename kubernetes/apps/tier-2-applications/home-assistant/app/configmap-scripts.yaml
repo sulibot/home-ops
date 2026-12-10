@@ -273,7 +273,7 @@ data:
           continue_on_timeout: false
 
     after_dinner_vacuuming:
-      alias: After Dinner Vacuuming
+      alias: Dinner Vacuum
       description: Vacuum Dining Room first, then Kitchen, once.
       icon: mdi:robot-vacuum
       mode: single
@@ -283,7 +283,7 @@ data:
             clean_type: vacuum
 
     after_dinner_mopping:
-      alias: After Dinner Mopping
+      alias: Dinner Mop
       description: Mop Dining Room first, then Kitchen, once.
       icon: mdi:water
       mode: single

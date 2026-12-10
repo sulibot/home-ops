@@ -221,14 +221,10 @@ data:
       entity_config:
         script.after_dinner_vacuuming:
           expose: true
-          name: After Dinner Vacuuming
-          aliases:
-            - After Dinner Vacuum
+          name: Dinner Vacuum
         script.after_dinner_mopping:
           expose: true
-          name: After Dinner Mopping
-          aliases:
-            - After Dinner Mop
+          name: Dinner Mop
         vacuum.eufy_s1_pro_rooms:
           expose: true
           name: Eufy Vacuum
