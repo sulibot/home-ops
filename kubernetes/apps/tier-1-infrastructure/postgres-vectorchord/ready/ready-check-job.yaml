@@ -18,7 +18,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: ready-check
-          image: alpine/k8s:1.37.3
+          image: alpine/k8s:1.37.2
           command:
             - /bin/bash
             - -ec

@@ -43,7 +43,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: bootstrap
-          image: alpine/k8s:1.37.3
+          image: alpine/k8s:1.37.2
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
