@@ -210,6 +210,12 @@ data:
       report_state: true
       expose_by_default: false
       entity_config:
+        climate.home:
+          expose: true
+          name: Thermostat
+          aliases:
+            - Home Thermostat
+            - Ecobee
         script.vacuum_stop:
           expose: true
           name: Stop Cleaning
