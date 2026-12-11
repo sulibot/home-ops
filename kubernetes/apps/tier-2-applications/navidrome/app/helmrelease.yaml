@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: docker.io/deluan/navidrome
-              tag: 0.64.2
+              tag: 0.65.0
             env:
               TZ: America/Los_Angeles
               ND_PORT: &port 4533
