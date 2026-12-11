@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: sportarr/sportarr
-              tag: 4.1.11.1121@sha256:11527c4f90299ae109beb5a45c38ffcebe4c37942c4bd28012dc65848352d626
+              tag: 4.1.13.1123@sha256:343560d0f1bf8f460f3e8bf764af128f2cb538de610b17aafa985994de2c7ce1
             env:
               PUID: "1000"
               PGID: "1000"
