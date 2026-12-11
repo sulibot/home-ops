@@ -131,12 +131,6 @@ data:
              and trigger.from_state.state in ['on', 'off']
              and trigger.to_state.state in ['on', 'off']
              and trigger.from_state.state != trigger.to_state.state }}
-      - condition: template
-        value_template: >-
-          {{ trigger.entity_id != 'light.sebby_bedroom_wall_dimmer'
-             or trigger.to_state.state == 'off'
-             or not is_state('input_boolean.sebby_bedroom_lights_locked', 'on')
-             or is_state('input_boolean.sebby_bedroom_lights_override', 'on') }}
       action:
       - variables:
           target_lights: >-
@@ -354,14 +348,6 @@ data:
              and trigger.to_state.state in ['on', 'off']
              and (trigger.from_state.state != trigger.to_state.state
                   or trigger.from_state.attributes.get('brightness') != trigger.to_state.attributes.get('brightness')) }}
-      - condition: or
-        conditions:
-        - condition: state
-          entity_id: input_boolean.sebby_bedroom_lights_locked
-          state: 'off'
-        - condition: state
-          entity_id: input_boolean.sebby_bedroom_lights_override
-          state: 'on'
       action:
       - choose:
         - conditions:
@@ -380,140 +366,6 @@ data:
                if trigger.from_state.state == 'on'
                   and trigger.to_state.attributes.get('brightness') is not none
                else {} }}
-    - id: sebby_bedroom_lights_lock_enable
-      alias: Sebby Bedroom Lights Lock Enable
-      trigger:
-      - platform: time
-        at: '19:30:00'
-      action:
-      - service: input_boolean.turn_on
-        target:
-          entity_id: input_boolean.sebby_bedroom_lights_locked
-      mode: single
-    - id: sebby_bedroom_lights_lock_disable
-      alias: Sebby Bedroom Lights Lock Disable
-      trigger:
-      - platform: time
-        at: '04:00:00'
-      action:
-      - service: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.sebby_bedroom_lights_locked
-      - service: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.sebby_bedroom_lights_override
-      - service: timer.cancel
-        target:
-          entity_id:
-          - timer.sebby_bedroom_lights_press_window
-          - timer.sebby_bedroom_lights_override
-      - service: counter.reset
-        target:
-          entity_id: counter.sebby_bedroom_lights_press_count
-      mode: single
-    - id: sebby_bedroom_lights_lock_override_detect_triple_press
-      alias: Sebby Bedroom Lights Lock Override Detect Triple Press
-      mode: restart
-      trigger:
-      - platform: state
-        entity_id: light.sebby_bedroom_wall_dimmer
-        to: 'on'
-      condition:
-      - condition: state
-        entity_id: input_boolean.sebby_bedroom_lights_locked
-        state: 'on'
-      - condition: state
-        entity_id: input_boolean.sebby_bedroom_lights_override
-        state: 'off'
-      action:
-      - variables:
-          press_window_active: "{{ is_state('timer.sebby_bedroom_lights_press_window', 'active') }}"
-          next_press_count: "{{ states('counter.sebby_bedroom_lights_press_count') | int(0) + 1 if is_state('timer.sebby_bedroom_lights_press_window', 'active') else 1 }}"
-      - choose:
-        - conditions:
-          - condition: template
-            value_template: "{{ press_window_active }}"
-          sequence:
-          - service: counter.increment
-            target:
-              entity_id: counter.sebby_bedroom_lights_press_count
-        default:
-        - service: counter.reset
-          target:
-            entity_id: counter.sebby_bedroom_lights_press_count
-        - service: counter.increment
-          target:
-            entity_id: counter.sebby_bedroom_lights_press_count
-        - service: timer.start
-          target:
-            entity_id: timer.sebby_bedroom_lights_press_window
-          data:
-            duration: '00:00:05'
-      - choose:
-        - conditions:
-          - condition: template
-            value_template: "{{ next_press_count >= 3 }}"
-          sequence:
-          - service: input_boolean.turn_on
-            target:
-              entity_id: input_boolean.sebby_bedroom_lights_override
-          - service: timer.start
-            target:
-              entity_id: timer.sebby_bedroom_lights_override
-            data:
-              duration: '00:30:00'
-          - service: timer.cancel
-            target:
-              entity_id: timer.sebby_bedroom_lights_press_window
-          - service: counter.reset
-            target:
-              entity_id: counter.sebby_bedroom_lights_press_count
-          - service: light.turn_on
-            target:
-              entity_id: light.sebby_bedroom_lights
-
-    - id: sebby_bedroom_lights_lock_override_reset_press_window
-      alias: Sebby Bedroom Lights Lock Override Reset Press Window
-      mode: single
-      trigger:
-      - platform: event
-        event_type: timer.finished
-        event_data:
-          entity_id: timer.sebby_bedroom_lights_press_window
-      action:
-      - service: counter.reset
-        target:
-          entity_id: counter.sebby_bedroom_lights_press_count
-    - id: sebby_bedroom_lights_lock_override_disable
-      alias: Sebby Bedroom Lights Lock Override Disable
-      mode: single
-      trigger:
-      - platform: event
-        event_type: timer.finished
-        event_data:
-          entity_id: timer.sebby_bedroom_lights_override
-      action:
-      - service: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.sebby_bedroom_lights_override
-    - id: sebby_bedroom_lights_lock_enforce_from_dimmer
-      alias: Sebby Bedroom Lights Lock Enforce From Dimmer
-      mode: restart
-      trigger:
-      - platform: state
-        entity_id: light.sebby_bedroom_wall_dimmer
-        to: 'on'
-      condition:
-      - condition: state
-        entity_id: input_boolean.sebby_bedroom_lights_locked
-        state: 'on'
-      - condition: state
-        entity_id: input_boolean.sebby_bedroom_lights_override
-        state: 'off'
-      action:
-      - service: light.turn_off
-        target:
-          entity_id: light.sebby_bedroom_lights
     - id: adaptive_lighting_daily_manual_override_reset
       alias: Adaptive Lighting Daily Manual Override Reset
       description: Clear yesterday's manual choices at 5 AM without turning on lights.

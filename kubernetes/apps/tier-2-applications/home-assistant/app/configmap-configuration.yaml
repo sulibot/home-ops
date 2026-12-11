@@ -18,12 +18,6 @@ data:
     scene: !include scenes.yaml
 
     input_boolean:
-      sebby_bedroom_lights_locked:
-        name: Sebby Bedroom Lights Locked
-        icon: mdi:lock
-      sebby_bedroom_lights_override:
-        name: Sebby Bedroom Lights Override
-        icon: mdi:gesture-tap-button
       bilresa_orange_2_ch1_warmer:
         name: Dining Room Orange Button Ch1 Warmer
       bilresa_green_1_ch1_warmer:
@@ -68,10 +62,6 @@ data:
         max: 50
 
     counter:
-      sebby_bedroom_lights_press_count:
-        name: Sebby Bedroom Lights Press Count
-        initial: 0
-        step: 1
       wall_switch_follow_failures:
         name: Wall Switch Follow Failures
         initial: 0
@@ -88,14 +78,6 @@ data:
         name: Sebby Bedroom Wall Switch Follow Failures
         initial: 0
         step: 1
-
-    timer:
-      sebby_bedroom_lights_press_window:
-        name: Sebby Bedroom Lights Press Window
-        duration: "00:00:05"
-      sebby_bedroom_lights_override:
-        name: Sebby Bedroom Lights Override
-        duration: "00:30:00"
 
     # HTTP settings migrated to HA storage; manage under Settings > System > Network.
 
