@@ -37,7 +37,7 @@ spec:
           app:
             image:
               repository: docker.io/dbeaver/cloudbeaver
-              tag: 26.2.4@sha256:1b9e645bbbf44d5f8aefa4fca740311e438bc9255ecec2c8be2244744d5f603c
+              tag: 26.3.0@sha256:a5a7db2e9c0b7c657a148d97af1db8391f741124759278d8602f8ba4f4b636a0
             env:
               TZ: America/Los_Angeles
             envFrom:
