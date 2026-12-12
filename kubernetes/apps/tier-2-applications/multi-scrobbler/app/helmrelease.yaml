@@ -29,7 +29,7 @@ spec:
           app:
             image:
               repository: foxxmd/multi-scrobbler
-              tag: 0.20.3@sha256:74c306b059f6953bc38d69372ca57260b616f2d98502189d32e14caba3c9e419
+              tag: 0.21.6@sha256:9da35f8806a737ff9027c8aaf04c43f166c83ac93ce3fd62a9be44ab7c705dd5
             env:
               TZ: America/Los_Angeles
               PUID: "1000"
