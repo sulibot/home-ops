@@ -8,3 +8,4 @@ resources:
   - ./onward
   - ./onward-staging
   - ./todo
+  - ./handbook
