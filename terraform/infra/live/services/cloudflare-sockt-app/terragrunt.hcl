@@ -248,7 +248,28 @@ resource "cloudflare_email_routing_rule" "owner" {
   depends_on = [cloudflare_email_routing_dns.inbound]
 }
 
-# Email to Sockt: every address not matched by a rule above (privacy@, sulibot@) goes to
+# help@sockt.app: the address behind "Report a problem" on Sockt's Help page.
+# Forwards to the same verified destination as privacy@.
+resource "cloudflare_email_routing_rule" "help" {
+  zone_id = local.zone_id
+  name    = "Sockt help contact"
+  enabled = true
+
+  matchers = [{
+    type  = "literal"
+    field = "to"
+    value = "help@$${local.domain}"
+  }]
+
+  actions = [{
+    type  = "forward"
+    value = ["sulibot@gmail.com"]
+  }]
+
+  depends_on = [cloudflare_email_routing_dns.inbound]
+}
+
+# Email to Sockt: every address not matched by a rule above (privacy@, help@, sulibot@) goes to
 # the Email Worker, which takes add-<token>@sockt.app and bounces the rest.
 resource "cloudflare_email_routing_catch_all" "inbound" {
   count   = local.inbound_live ? 1 : 0
