@@ -7,3 +7,4 @@ resources:
   - ./home-ops
   - ./onward
   - ./onward-staging
+  - ./todo
