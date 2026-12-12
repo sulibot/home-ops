@@ -1,0 +1,95 @@
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.pages.dev/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Studio's build for sulibot/handbook (.github/workflows/studio.yml): tests, builds
+# the site, deploys the studio Worker and wakes Claude. The repository is private,
+# so its GitHub-hosted jobs use paid minutes; jobs here do not. Workflows select
+# it with `runs-on: handbook-runner`.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &name handbook-runner
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: gha-runner-scale-set
+  interval: 1h
+  timeout: 10m
+  maxHistory: 3
+  install:
+    remediation:
+      retries: 5
+    timeout: 10m
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 5
+      strategy: rollback
+    timeout: 10m
+  values:
+    githubConfigUrl: https://github.com/sulibot/handbook
+    githubConfigSecret: handbook-runner-secret
+    minRunners: 0
+    maxRunners: 3
+    listenerMetrics:
+      counters:
+        gha_started_jobs_total:
+          labels: [repository, event_name, job_workflow_name]
+        gha_completed_jobs_total:
+          labels: [repository, event_name, job_result, job_workflow_name]
+      gauges:
+        gha_assigned_jobs:
+          labels: [name, repository]
+        gha_running_jobs:
+          labels: [name, repository]
+        gha_registered_runners:
+          labels: [name, repository]
+        gha_busy_runners:
+          labels: [name, repository]
+        gha_min_runners:
+          labels: [name, repository]
+        gha_max_runners:
+          labels: [name, repository]
+        gha_desired_runners:
+          labels: [name, repository]
+        gha_idle_runners:
+          labels: [name, repository]
+      histograms:
+        gha_job_startup_duration_seconds:
+          labels: [repository, event_name, job_workflow_name]
+          buckets: [5, 15, 30, 60, 120, 300, 600, 1200, 3600]
+        gha_job_execution_duration_seconds:
+          labels: [repository, event_name, job_result, job_workflow_name]
+          buckets: [5, 15, 30, 60, 120, 300, 600, 1200, 3600]
+    controllerServiceAccount:
+      name: actions-runner-controller
+      namespace: actions-runner-system
+    template:
+      metadata:
+        labels:
+          network.sulibot.com/role: ci-runner
+      spec:
+        # Workflow steps must not receive Kubernetes API credentials or the
+        # ARC App secret.
+        automountServiceAccountToken: false
+        dnsConfig:
+          options:
+            - name: ndots
+              value: "1"
+        securityContext:
+          fsGroup: 1001
+          fsGroupChangePolicy: OnRootMismatch
+        containers:
+          - name: runner
+            image: ghcr.io/home-operations/actions-runner:2.338.2@sha256:2dd7caa094a425c041539447cb0e6ae63cda10b5242773764683b695b8fa5613
+            command:
+              - /home/runner/run.sh
+            env:
+              - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
+                value: "false"
+            resources:
+              requests:
+                cpu: 500m
+                memory: 1Gi
+              limits:
+                cpu: "4"
+                memory: 4Gi
