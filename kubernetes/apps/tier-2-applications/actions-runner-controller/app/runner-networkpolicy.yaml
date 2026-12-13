@@ -127,6 +127,16 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # Onward's job collector deploy (onward .github/workflows/job-sources.yml,
+    # main only): the Supabase CLI applies migrations and deploys the
+    # jobs-collect function through the Management API. The Supabase token
+    # stays on this main-only lane, never on candidate code.
+    - toFQDNs:
+        - matchName: api.supabase.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # Staging is served by gateway-internal. Cilium hands traffic for a
     # Gateway address to its Envoy, which has the reserved ingress identity.
     - toEntities:
