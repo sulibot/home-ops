@@ -82,6 +82,9 @@ spec:
           options:
             - name: ndots
               value: "1"
+        # Same priority as onward-runner, so a staging build that needs room
+        # waits instead of preempting a running PR check.
+        priorityClassName: agentic-deploy
         securityContext:
           fsGroup: 1001
           fsGroupChangePolicy: OnRootMismatch
