@@ -85,6 +85,37 @@ resource "cloudflare_workers_route" "www" {
   depends_on = [cloudflare_dns_record.www]
 }
 
+# ---------------------------------------------------------------------------
+# Email Routing
+# ---------------------------------------------------------------------------
+#
+# Email to Onward (onward R-026): every address goes to the onward-inbound
+# Email Worker (sulibot/onward inbound/), which takes jobs-<token>@ and help@
+# and rejects the rest. Enabling routing has Cloudflare add its MX and SPF
+# records to the zone.
+
+resource "cloudflare_email_routing_settings" "onward_jobs" {
+  zone_id = cloudflare_zone.onward_jobs.id
+}
+
+resource "cloudflare_email_routing_dns" "onward_jobs" {
+  zone_id    = cloudflare_zone.onward_jobs.id
+  name       = local.domain
+  depends_on = [cloudflare_email_routing_settings.onward_jobs]
+}
+
+resource "cloudflare_email_routing_catch_all" "onward_jobs" {
+  zone_id  = cloudflare_zone.onward_jobs.id
+  name     = "Onward inbound"
+  enabled  = true
+  matchers = [{ type = "all" }]
+  actions = [{
+    type  = "worker"
+    value = ["onward-inbound"]
+  }]
+  depends_on = [cloudflare_email_routing_dns.onward_jobs]
+}
+
 output "hostname" {
   value = local.domain
 }
