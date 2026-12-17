@@ -2,7 +2,12 @@ include "root" {
   path = find_in_parent_folders("root.hcl")
 }
 
-# Sockt, the planner web app, at https://sockt.app (and www.sockt.app).
+# Sockt, the planner web app, at https://app.sockt.app. sockt.app and
+# www.sockt.app are served by the same Worker, which forwards them to
+# app.sockt.app (same path and query) until a landing page takes the apex
+# (moved 2026-12-17). Calendar sign-ins still come back to
+# sockt.app/google-linked and /microsoft-linked (the addresses registered with
+# Google and Microsoft) and are forwarded on, so keep the apex routed here.
 #
 # Same split as onward.jobs and Podium (services/cloudflare-onward-jobs,
 # services/cloudflare-sulibot-review): this unit owns the public DNS records and
@@ -77,7 +82,7 @@ locals {
   # sockt.app has no sops entry; same literal as cloudflare-studio-redirect.
   zone_id   = "be63abe1e9a3b2081ded7fdee1469182"
   domain    = "sockt.app"
-  hostnames = toset([local.domain, "www.$${local.domain}"])
+  hostnames = toset([local.domain, "www.$${local.domain}", "app.$${local.domain}"])
   # Keep aligned with wrangler.jsonc in sulibot/todo.
   worker = "sockt-web"
   # Email to Sockt: the Email Worker in sulibot/todo inbound/wrangler.jsonc. Set

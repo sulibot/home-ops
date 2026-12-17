@@ -4,7 +4,7 @@ include "root" {
 
 # Auth settings for Sockt's Supabase project `sockt-stage-a` (ref
 # nagkxuryksmcdugwfsdh, us-west-2, free plan, in the SOCKT organisation), the
-# backend of the planner web app at https://sockt.app
+# backend of the planner web app at https://app.sockt.app
 # (services/cloudflare-sockt-app).
 #
 # Site URL, redirect allow-list, sign-up and the Google provider are reviewable
@@ -81,7 +81,7 @@ variable "region" {
 
 locals {
   project_ref = "nagkxuryksmcdugwfsdh"
-  site_url    = "https://sockt.app"
+  site_url    = "https://app.sockt.app"
 
   google_client_id     = "731195895468-5m83s2hn3ne29jev7bfif1p9ebiam4et.apps.googleusercontent.com"
   google_client_secret = try(data.sops_file.secrets.data["sockt_google_client_secret"], null)
@@ -130,11 +130,12 @@ resource "supabase_settings" "sockt" {
 
   auth = jsonencode(merge({
     site_url = local.site_url
-    # The app builds every auth redirect from window.location.origin: the two
-    # served hosts, the Worker's workers.dev address, and local development on
-    # any port.
+    # The app builds every auth redirect from window.location.origin: the app
+    # host, the two old hosts (they forward to it, kept for links in flight),
+    # the Worker's workers.dev address, and local development on any port.
     uri_allow_list = join(",", [
       "$${local.site_url}/**",
+      "https://sockt.app/**",
       "https://www.sockt.app/**",
       "https://sockt-web.sulibot.workers.dev/**",
       "http://localhost:*/**",
