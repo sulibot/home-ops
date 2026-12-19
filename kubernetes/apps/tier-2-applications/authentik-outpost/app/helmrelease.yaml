@@ -28,7 +28,7 @@ spec:
           app:
             image:
               repository: ghcr.io/goauthentik/proxy
-              tag: 2026.8.5@sha256:34640cf41e009ab052d4b9119cea816713adcd1eaac95de6caefebfe86d3fcd9
+              tag: 2026.11.1@sha256:a6a7097b461c4ce4823363e0bd246352a1278edda66bf905d8aaf91e946bc90b
             env:
               # Internal cluster service for outpost→Authentik API communication
               AUTHENTIK_HOST: "http://authentik-server.default.svc.cluster.local"
