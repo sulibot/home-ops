@@ -1,0 +1,10 @@
+[Unit]
+Description=Limit config CephFS journal amplification between backup cycles
+
+[Timer]
+OnCalendar=*-*-* 00/3:02:00 UTC
+RandomizedDelaySec=30s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

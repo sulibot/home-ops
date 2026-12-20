@@ -1,0 +1,9 @@
+[Unit]
+Description=Checkpoint active config CephFS journals to bound historical inode growth
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/flush-config-journal.py
+TimeoutStartSec=4min
+NoNewPrivileges=yes
+PrivateTmp=yes
