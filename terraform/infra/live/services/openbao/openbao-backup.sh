@@ -11,18 +11,33 @@ set -euo pipefail
 
 export BAO_ADDR="https://$(hostname -s).sulibot.com"
 export VAULT_ADDR="$BAO_ADDR"
-export BAO_TOKEN="$(
+login_and_check_leader() {
+  BAO_TOKEN="$(
   bao write -format=json auth/approle/login \
     role_id="$OPENBAO_ROLE_ID" \
     secret_id="$OPENBAO_SECRET_ID" |
-    jq -er '.auth.client_token'
-)"
-export VAULT_TOKEN="$BAO_TOKEN"
+    jq -er '.auth.client_token | select(type == "string" and length > 0)'
+  )" || return 1
+  export BAO_TOKEN VAULT_TOKEN="$BAO_TOKEN"
+  leader="$(bao read -format=json sys/leader |
+    jq -r '.data.is_self | select(type == "boolean")')" || return 1
+  [[ "$leader" == true || "$leader" == false ]]
+}
+
+for delay in 0 15 45 90; do
+  sleep "$delay"
+  if login_and_check_leader; then
+    break
+  fi
+  if [[ "$delay" == 90 ]]; then
+    echo "Could not authenticate or determine OpenBao leadership" >&2
+    exit 1
+  fi
+done
 
 # The timer runs on every member for redundancy. Only the current leader
 # creates a snapshot; standby executions finish successfully without writing.
-if ! bao read -format=json sys/leader |
-  jq -e '.data.is_self == true' >/dev/null; then
+if [[ "$leader" == false ]]; then
   echo "$(hostname -s) is not the active OpenBao leader; snapshot skipped"
   exit 0
 fi
