@@ -9,3 +9,4 @@ resources:
   - ./onward-staging
   - ./todo
   - ./handbook
+  - ./design-system
