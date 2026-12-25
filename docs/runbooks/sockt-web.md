@@ -1,4 +1,4 @@
-# Sockt web app (sockt.app)
+# Sockt web app (app.sockt.app)
 
 Sockt is a planner made by Sulibot. The web app is static files (HTML, CSS and
 ES modules, no build step) that sign in with Supabase and sync through one Edge
@@ -10,7 +10,7 @@ Function. It is hosted the same way as onward.jobs and Podium.
 |---|---|---|
 | Site files | sulibot/todo | `app/`, `src/`, `client/` (assembled into `_site/` by `npm run build:site`) |
 | Worker `sockt-web` (assets only, no script) | Wrangler | `wrangler.jsonc` in sulibot/todo |
-| DNS records, Worker routes (sockt.app, www.sockt.app), Email Routing for privacy@sockt.app | Terragrunt | `terraform/infra/live/services/cloudflare-sockt-app` |
+| DNS records, Worker routes (app.sockt.app; sockt.app and www.sockt.app forward to it), Email Routing for privacy@sockt.app | Terragrunt | `terraform/infra/live/services/cloudflare-sockt-app` |
 | Supabase auth settings (site URL, redirects, sign-up, Google, the emailed sign-in code through Resend) | Terragrunt | `terraform/infra/live/services/supabase-sockt` |
 | Supabase project `sockt-stage-a` (ref `nagkxuryksmcdugwfsdh`, us-west-2, SOCKT org) | Supabase connector / dashboard | not Terraform-owned |
 | Schema, RLS, the `/commands` Edge Function | sulibot/todo | `supabase/migrations/`, `supabase/functions/`; the function deploys from GitHub Actions |
@@ -46,8 +46,8 @@ Function. It is hosted the same way as onward.jobs and Podium.
    cd terraform/infra/live/services/supabase-sockt && terragrunt apply
    ```
 
-4. Check: `https://sockt.app/` returns the app, and "Continue with Google"
-   returns to `https://sockt.app/` signed in. Mail to privacy@sockt.app
+4. Check: `https://app.sockt.app/` returns the app (`https://sockt.app/` forwards to it), and "Continue with Google"
+   returns to `https://app.sockt.app/` signed in. Mail to privacy@sockt.app
    arrives at the forwarding address in `cloudflare-sockt-app`.
 
 ## Email to Sockt
