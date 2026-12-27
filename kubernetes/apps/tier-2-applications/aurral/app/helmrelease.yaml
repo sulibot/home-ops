@@ -96,7 +96,7 @@ spec:
           app:
             image:
               repository: ghcr.io/lklynet/aurral
-              tag: latest@sha256:1228274c5d80bd090733ebcae0979c18ffb7487b44a648c5e56a72285fd76374
+              tag: latest@sha256:3d00eb6d6d83842a39e511586b8bc292b46baabc1d55b2f998625e23354851ef
             env:
               TZ: America/Los_Angeles
               # --experimental-loader: aurral is ESM ("type": "module");
