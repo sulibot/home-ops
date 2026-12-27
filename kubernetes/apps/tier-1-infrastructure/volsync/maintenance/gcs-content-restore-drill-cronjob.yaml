@@ -39,7 +39,7 @@ spec:
               type: RuntimeDefault
           containers:
             - name: restore
-              image: rclone/rclone:v1.75-stable@sha256:75be7eeb88109b89fd05c91c2001b130723878c33b272238a75e1fd49555bbbd
+              image: rclone/rclone:v1.76-stable@sha256:3aa7c6214defdab852267b6642409185c43a196fba3b2b869c7e5e105bad46c2
               imagePullPolicy: IfNotPresent
               env:
                 - name: GCS_CONTENT_BUCKET
