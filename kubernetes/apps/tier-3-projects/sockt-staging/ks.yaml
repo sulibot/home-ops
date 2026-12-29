@@ -56,7 +56,7 @@ spec:
   sourceRef: {kind: GitRepository, name: flux-system}
   images:
     - name: zot.sulibot.com/sockt-staging
-      digest: sha256:682ae04cf94f8babd1efba4fc4531e7fd7d8122485b6721ea4ab0fb494000d53
+      digest: sha256:1a7426bf859cba51dcf34b77272a20885425ac4be7e7fdcde53aa5b53b6552d6
   interval: 15m
   retryInterval: 1m
   timeout: 20m
@@ -84,7 +84,7 @@ spec:
   sourceRef: {kind: GitRepository, name: flux-system}
   images:
     - name: zot.sulibot.com/sockt-staging
-      digest: sha256:682ae04cf94f8babd1efba4fc4531e7fd7d8122485b6721ea4ab0fb494000d53
+      digest: sha256:1a7426bf859cba51dcf34b77272a20885425ac4be7e7fdcde53aa5b53b6552d6
   interval: 15m
   retryInterval: 1m
   timeout: 8m
