@@ -1,0 +1,8 @@
+/main.tf
+/providers.tf
+/.runtime/
+*.tfplan
+*.tfvars*
+*.tfstate*
+crash*.log
+!.terraform.lock.hcl

@@ -1,0 +1,30 @@
+name: Sockt infrastructure
+on:
+  pull_request:
+    paths:
+      - 'terraform/infra/root.hcl'
+      - 'terraform/infra/live/services/sockt/**'
+      - 'terraform/infra/live/services/supabase-sockt/**'
+      - '.github/workflows/sockt-infra.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@236a21c3b91f5db6d4e174b348674a0f0caac06d # v5.2.9
+        with:
+          version: 2026.11.9
+          tool_versions: |
+            opentofu 1.10.9
+            terragrunt 0.93.8
+            python 3.13.11
+      - name: Validate providers, boundaries and local saved plans
+        run: ./terraform/infra/live/services/sockt/validate.sh
