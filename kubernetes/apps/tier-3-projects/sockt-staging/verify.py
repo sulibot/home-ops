@@ -15,6 +15,32 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 NAMESPACE = "sockt-staging"
+STAGES = ("boundary", "data", "migrate", "app")
+IMAGE = "zot.sulibot.com/sockt-staging"
+READY_EXPR = (
+    "(!has(dep.spec.suspend) || !dep.spec.suspend) && "
+    "dep.spec.images[0].digest == self.spec.images[0].digest && "
+    "dep.metadata.generation == dep.status.observedGeneration && "
+    "dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"
+)
+ALLOWED_KINDS = {
+    "v1": {"ConfigMap", "LimitRange", "Namespace", "PersistentVolumeClaim", "ResourceQuota",
+           "Secret", "Service", "ServiceAccount"},
+    "apps/v1": {"Deployment", "StatefulSet"},
+    "batch/v1": {"Job"},
+    "cilium.io/v2": {"CiliumNetworkPolicy"},
+    "external-secrets.io/v1": {"ExternalSecret"},
+    "gateway.networking.k8s.io/v1": {"HTTPRoute"},
+    "helm.toolkit.fluxcd.io/v2": {"HelmRelease"},
+    "networking.k8s.io/v1": {"NetworkPolicy"},
+    "source.toolkit.fluxcd.io/v1": {"HelmRepository"},
+}
+SERVICE_PORTS = {
+    "sockt-web": 8080, "sockt-mailpit": 1025,
+    "sockt-supabase-auth": 9999, "sockt-supabase-db": 5432, "sockt-supabase-functions": 8000,
+    "sockt-supabase-imgproxy": 5001, "sockt-supabase-kong": 8000, "sockt-supabase-realtime": 4000,
+    "sockt-supabase-rest": 3000, "sockt-supabase-storage": 5000,
+}
 
 
 def check(condition, message):
@@ -101,9 +127,77 @@ def verify_policies(manifests, probes):
     print("Verified kubelet access to " + ", ".join(f"{n}/{p}" for n, p in sorted(probes)))
 
 
+def verify_service(name, spec):
+    # Explicit Service shape also excludes externalIPs, ExternalName, node ports
+    # and alternate selectors that could redirect a private route.
+    check(name in SERVICE_PORTS, f"Unexpected Service {name}")
+    port = SERVICE_PORTS[name]
+    selector = {"app.kubernetes.io/name": name}
+    endpoint = {"name": "smtp" if name == "sockt-mailpit" else "http",
+                "port": port, "targetPort": "http" if name == "sockt-web" else port}
+    expected = {"ipFamilyPolicy": "SingleStack", "ipFamilies": ["IPv6" if name == "sockt-web" else "IPv4"],
+                "ports": [endpoint], "selector": selector}
+    if name.startswith("sockt-supabase-"):
+        selector.update({"app.kubernetes.io/name": name[len("sockt-"):], "app.kubernetes.io/instance": "sockt"})
+        endpoint["protocol"] = "TCP"
+        expected["type"] = "ClusterIP"
+    if name == "sockt-supabase-kong":
+        expected.update(ipFamilyPolicy="RequireDualStack", ipFamilies=["IPv6", "IPv4"])
+    check(spec == expected, f"Unexpected Service exposure or target for {name}")
+
+
+def verify_resource(obj):
+    kind, meta = obj["kind"], obj["metadata"]
+    check(kind in ALLOWED_KINDS.get(obj["apiVersion"], ()), f"Unexpected resource kind {kind}")
+    scope = meta["name"] if kind == "Namespace" else meta.get("namespace")
+    check(scope == NAMESPACE, "Namespace escape")
+    if kind == "Service":
+        verify_service(meta["name"], obj["spec"])
+
+
+def verify_route(route):
+    paths = [{"path": {"type": "PathPrefix", "value": f"/{api}/v1"}}
+             for api in ("auth", "rest", "functions", "storage", "realtime")]
+    check(route == {
+        "parentRefs": [{"name": "gateway-internal", "namespace": "network",
+                        "sectionName": "sulibot-wildcard-https"}],
+        "hostnames": ["sockt-staging.sulibot.com"],
+        "rules": [
+            {"matches": paths, "backendRefs": [{"name": "sockt-supabase-kong", "port": 8000}]},
+            {"backendRefs": [{"name": "sockt-web", "port": 8080}]},
+        ],
+    }, "Unexpected route, path or backend")
+
+
 def verify_migration(job):
-    check(job["backoffLimit"] == 2 and job["activeDeadlineSeconds"] == 900
-          and job["template"]["spec"]["restartPolicy"] == "Never", "Unexpected migration retry policy")
+    check(job.get("backoffLimit") == 2 and job.get("activeDeadlineSeconds") == 900
+          and job["template"]["spec"].get("restartPolicy") == "Never"
+          and "ttlSecondsAfterFinished" not in job, "Unexpected migration retry or retention policy")
+
+
+def verify_stages(stages):
+    names = [f"{NAMESPACE}-{phase}" for phase in STAGES]
+    check(set(stages) == set(names), "Unexpected staging phase")
+    for index, (phase, name) in enumerate(zip(STAGES, names)):
+        stage = stages[name]
+        check(stage["wait"] and stage["path"] == f"./kubernetes/apps/tier-3-projects/{NAMESPACE}/{phase}"
+              and stage["sourceRef"] == {"kind": "GitRepository", "name": "flux-system"}, name)
+        if index:
+            previous = names[index - 1]
+            dependency = {"name": previous}
+            if phase == "app":
+                dependency["readyExpr"] = READY_EXPR
+            check(stage["dependsOn"] == [dependency], f"Unexpected dependency gate for {phase}")
+            check(stage.get("suspend") or not stages[previous].get("suspend"),
+                  f"Suspended predecessor for {phase}")
+    migrate, app = (stages[name] for name in names[-2:])
+    digest = migrate["images"][0]["digest"]
+    check(migrate["images"] == app["images"] == [{"name": IMAGE, "digest": digest}],
+          "App and migrator image pins differ")
+    check(re.fullmatch("sha256:[0-9a-f]{64}", digest), "Invalid image digest")
+    if not migrate.get("suspend"):
+        check(digest != "sha256:" + "0" * 64, "Unpromoted staging digest")
+    return digest
 
 
 def verify_kong(find):
@@ -127,29 +221,15 @@ def verify(chart, work, schemas):
     sources[0].write_text(run("kustomize", "build", ".."))
     stages = {m["metadata"]["name"]: m["spec"] for m in load(sources[0].read_text())
               if m["metadata"]["name"].startswith("sockt-staging-")}
+    digest = verify_stages(stages)
     manifests = []
-    previous = None
-    for phase in ("boundary", "data", "migrate", "app"):
-        name = "sockt-staging-" + phase
-        stage = stages[name]
-        if previous:
-            check(stage["dependsOn"][0]["name"] == previous, f"Missing predecessor for {phase}")
-            check(stage.get("suspend") or not stages[previous].get("suspend"),
-                  f"Suspended predecessor for {phase}")
-        previous = name
-        check(stage["wait"] and stage["path"].endswith("/sockt-staging/" + phase), name)
+    for phase in STAGES:
+        name = f"{NAMESPACE}-{phase}"
         resource = run("flux", "build", "kustomization", name, "--kustomization-file",
                        "ks.yaml", "--path", phase, "--dry-run")
         manifests.extend(load(resource))
         sources.append(work / f"{phase}.yaml")
         sources[-1].write_text(resource)
-    migrate, app = [stages["sockt-staging-" + s] for s in ("migrate", "app")]
-    check(migrate["images"] == app["images"], "App and migrator image pins differ")
-    digest = migrate["images"][0]["digest"]
-    check(re.fullmatch("sha256:[0-9a-f]{64}", digest), "Invalid image digest")
-    if not migrate.get("suspend"):
-        check(digest != "sha256:" + "0" * 64, "Unpromoted staging digest")
-    check("dep.metadata.generation" in app["dependsOn"][0]["readyExpr"], "Check migration generation")
 
     def find(kind, name, field="spec"):
         found = [m for m in manifests if m["kind"] == kind and m["metadata"]["name"] == name]
@@ -192,10 +272,7 @@ def verify(chart, work, schemas):
     probes = set()
     for obj in manifests:
         kind, meta = obj["kind"], obj["metadata"]
-        check(kind == "Namespace" or meta.get("namespace") == NAMESPACE, "Namespace escape")
-        check(kind not in ("Ingress", "RoleBinding", "ClusterRoleBinding"), "Unexpected exposure")
-        if kind == "Service":
-            check(obj["spec"].get("type", "ClusterIP") == "ClusterIP", "Non-local Service")
+        verify_resource(obj)
         if kind not in ("Deployment", "StatefulSet", "Job"):
             continue
         template = obj["spec"]["template"]
@@ -203,6 +280,7 @@ def verify(chart, work, schemas):
         check(pod["automountServiceAccountToken"] is False and not pod.get("hostNetwork"), meta["name"])
         check(template["metadata"]["labels"]["app.kubernetes.io/instance"] == "sockt", meta["name"])
         for container in pod["containers"] + pod.get("initContainers", []):
+            check(not any(p.get("hostPort") for p in container.get("ports", [])), "Host port exposure")
             component = template["metadata"]["labels"]["app.kubernetes.io/name"]
             probes.update((component, port) for port in network_probes(container))
             check(re.search("@sha256:[a-f0-9]{64}$", container["image"]), "Unpinned image")
@@ -211,8 +289,8 @@ def verify(chart, work, schemas):
                 ref = var.get("valueFrom", {}).get("secretKeyRef")
                 if ref:
                     check(ref["key"] in keys[ref["name"]], "Missing secret key in " + meta["name"])
-            if container["image"].startswith("zot.sulibot.com/sockt-staging"):
-                check(container["image"].endswith("@" + digest), "Staging image mismatch")
+            if container["image"].startswith(IMAGE):
+                check(container["image"] == IMAGE + "@" + digest, "Staging image mismatch")
                 role = container["args"][0]
                 modes.add(role)
                 check(env["SOCKT_ENV"]["value"] == "staging", "Staging guard missing")
@@ -224,15 +302,14 @@ def verify(chart, work, schemas):
     verify_migration(find("Job", "sockt-migrate"))
     verify_kong(find)
     check(modes == {"migrate", "web", "functions"}, "Incomplete application")
+    services = [m["metadata"]["name"] for m in manifests if m["kind"] == "Service"]
+    check(sorted(services) == sorted(SERVICE_PORTS), "Unexpected set of Services")
     svc = find("Service", "sockt-supabase-functions")
     labels = find("Deployment", "sockt-functions")["template"]["metadata"]["labels"]
     check(svc["selector"] == labels and svc["ports"][0]["targetPort"] == 8000, "Edge Service mismatch")
     check("http://sockt-supabase-functions:8000/" in rendered, "Missing Kong Edge route")
     check(sum(m["kind"] == "HTTPRoute" for m in manifests) == 1, "Expected one private route")
-    route = find("HTTPRoute", "sockt")
-    check(route["hostnames"] == ["sockt-staging.sulibot.com"]
-          and route["parentRefs"] == [{"name": "gateway-internal", "namespace": "network",
-                                       "sectionName": "sulibot-wildcard-https"}], "Route escape")
+    verify_route(find("HTTPRoute", "sockt"))
     if schemas:
         run_args = ["kubeconform", "-strict", "-summary", "-schema-location", "default",
                     "-schema-location", "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/"

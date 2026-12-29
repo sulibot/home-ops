@@ -1,8 +1,9 @@
-"""Mutate local policy and Job manifests to ensure unsafe changes fail closed."""
+"""Mutate local staging manifests to ensure unsafe changes fail closed."""
 from copy import deepcopy
 import unittest
 
-from verify import HERE, load, verify_migration, verify_policies
+from verify import (HERE, STAGES, load, verify_migration, verify_policies,
+                    verify_resource, verify_route, verify_service, verify_stages)
 
 
 class StagingChecks(unittest.TestCase):
@@ -64,6 +65,104 @@ class StagingChecks(unittest.TestCase):
         for limit in (0, 9):
             with self.subTest(limit=limit), self.assertRaisesRegex(SystemExit, "retry"):
                 verify_migration({**job, "backoffLimit": limit})
+
+
+class ExposureChecks(unittest.TestCase):
+    def setUp(self):
+        self.route = load((HERE / "app/httproute.yaml").read_text())[0]["spec"]
+        self.web = load((HERE / "app/web.yaml").read_text())[1]["spec"]
+
+    def test_private_route(self):
+        verify_route(self.route)
+        verify_service("sockt-web", self.web)
+
+    def test_other_gateway_resources(self):
+        for kind in ("Gateway", "GRPCRoute", "TLSRoute", "TCPRoute", "Ingress", "RoleBinding"):
+            with self.subTest(kind=kind), self.assertRaisesRegex(SystemExit, "resource kind"):
+                verify_resource({"apiVersion": "gateway.networking.k8s.io/v1", "kind": kind,
+                                 "metadata": {"name": "escape", "namespace": "sockt-staging"}})
+
+    def test_backend_redirect(self):
+        for index in (0, 1):
+            for change in ({"namespace": "default"}, {"port": 5432}, {"name": "sockt-supabase-db"}):
+                route = deepcopy(self.route)
+                route["rules"][index]["backendRefs"][0].update(change)
+                with self.subTest(index=index, change=change), self.assertRaisesRegex(SystemExit, "backend"):
+                    verify_route(route)
+
+    def test_extra_path(self):
+        self.route["rules"][0]["matches"].append({"path": {"type": "PathPrefix", "value": "/"}})
+        with self.assertRaisesRegex(SystemExit, "route"):
+            verify_route(self.route)
+
+    def test_service_exposure(self):
+        for change in ({"externalIPs": ["192.0.2.1"]}, {"type": "LoadBalancer"},
+                       {"type": "NodePort"}, {"selector": {}}, {"ports": [{"port": 5432}]}):
+            with self.subTest(change=change), self.assertRaisesRegex(SystemExit, "Service"):
+                verify_service("sockt-web", {**self.web, **change})
+
+
+class PromotionChecks(unittest.TestCase):
+    def setUp(self):
+        self.stages = {obj["metadata"]["name"]: obj["spec"] for obj in load((HERE / "ks.yaml").read_text())}
+        self.job = load((HERE / "migrate/job.yaml").read_text())[0]["spec"]
+        self.migrate = self.stages["sockt-staging-migrate"]
+        self.app = self.stages["sockt-staging-app"]
+
+    def test_each_phase_in_order(self):
+        # Exercise the same transitions regardless of the currently shipped phase.
+        for stage in self.stages.values():
+            stage["suspend"] = True
+        verify_stages(self.stages)
+        for phase in STAGES:
+            if phase == "migrate":
+                for stage in (self.migrate, self.app):
+                    stage["images"][0]["digest"] = "sha256:" + "a" * 64
+            self.stages["sockt-staging-" + phase]["suspend"] = False
+            with self.subTest(phase=phase):
+                verify_stages(self.stages)
+
+    def test_bad_promotion_order(self):
+        self.migrate["suspend"] = True
+        self.app["suspend"] = False
+        with self.assertRaisesRegex(SystemExit, "Suspended predecessor"):
+            verify_stages(self.stages)
+
+    def test_mismatched_image(self):
+        self.app["images"][0]["digest"] = "sha256:" + "a" * 64
+        self.migrate["images"][0]["digest"] = "sha256:" + "b" * 64
+        with self.assertRaisesRegex(SystemExit, "pins differ"):
+            verify_stages(self.stages)
+
+    def test_unpinned_migration(self):
+        for stage in self.stages.values():
+            stage["suspend"] = False
+        for stage in (self.migrate, self.app):
+            stage["images"][0]["digest"] = "sha256:" + "0" * 64
+        with self.assertRaisesRegex(SystemExit, "Unpromoted"):
+            verify_stages(self.stages)
+
+    def test_dependency_must_check_every_condition(self):
+        gate = self.app["dependsOn"][0]
+        original = gate["readyExpr"]
+        for remove in ("(!has(dep.spec.suspend) || !dep.spec.suspend) && ",
+                       "dep.spec.images[0].digest == self.spec.images[0].digest && ",
+                       "dep.metadata.generation == dep.status.observedGeneration && ",
+                       " && dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"):
+            self.assertIn(remove, original)
+            gate["readyExpr"] = original.replace(remove, "")
+            with self.subTest(remove=remove), self.assertRaisesRegex(SystemExit, "dependency gate"):
+                verify_stages(self.stages)
+
+    def test_job_retention_and_deadline(self):
+        for change in ({"activeDeadlineSeconds": 1}, {"ttlSecondsAfterFinished": 10}):
+            with self.subTest(change=change), self.assertRaisesRegex(SystemExit, "retention"):
+                verify_migration({**self.job, **change})
+
+    def test_restart_policy(self):
+        self.job["template"]["spec"]["restartPolicy"] = "OnFailure"
+        with self.assertRaisesRegex(SystemExit, "retry"):
+            verify_migration(self.job)
 
 
 if __name__ == "__main__":
