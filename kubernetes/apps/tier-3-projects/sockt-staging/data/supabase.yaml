@@ -1,0 +1,195 @@
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: supabase-community
+spec:
+  interval: 1h
+  url: https://supabase-community.github.io/supabase-kubernetes
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: sockt
+spec:
+  releaseName: sockt
+  interval: 30m
+  timeout: 20m
+  maxHistory: 3
+  chart:
+    spec:
+      chart: supabase
+      version: 0.8.0
+      sourceRef: {kind: HelmRepository, name: supabase-community}
+      interval: 1h
+  upgrade:
+    cleanupOnFail: true
+    remediation: {retries: 2, strategy: rollback}
+  postRenderers:
+    - kustomize:
+        patches:
+          # Keep Kong's generated /functions/v1/ route and Service, but deploy
+          # Sockt's bundled runtime only after the migration Job succeeds.
+          - target: {kind: Deployment, name: sockt-supabase-functions}
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: sockt-supabase-functions
+              $patch: delete
+          - target: {kind: Service, name: sockt-supabase-functions}
+            patch: |-
+              - op: test
+                path: /spec/ports/0/targetPort
+                value: 9000
+              - op: replace
+                path: /spec/ports/0/targetPort
+                value: 8000
+          # Internal services must resolve to IPv4. Cilium's HTTPS Gateway
+          # reaches Kong over IPv6, while local clients can also use IPv4.
+          - target: {kind: Service}
+            patch: |-
+              - op: add
+                path: /spec/ipFamilyPolicy
+                value: SingleStack
+              - op: add
+                path: /spec/ipFamilies
+                value: [IPv4]
+          - target: {kind: Service, name: sockt-supabase-kong}
+            patch: |-
+              - op: replace
+                path: /spec/ipFamilyPolicy
+                value: RequireDualStack
+              - op: replace
+                path: /spec/ipFamilies
+                value: [IPv6, IPv4]
+          - target: {kind: Deployment, name: sockt-supabase-(storage|imgproxy)}
+            patch: |-
+              - op: add
+                path: /spec/strategy
+                value: {type: Recreate}
+          # The CSI volume includes lost+found. Test for the actual config.
+          - target: {kind: StatefulSet, name: sockt-supabase-db}
+            patch: |-
+              - op: test
+                path: /spec/template/spec/initContainers/0/name
+                value: init-pgsodium
+              - op: replace
+                path: /spec/template/spec/initContainers/0/args/0
+                value: |-
+                  set -eu
+                  if [ ! -d /mnt/pgsodium/conf.d ]; then
+                    cp -a /etc/postgresql-custom/. /mnt/pgsodium/
+                  fi
+          - target: {kind: Deployment|StatefulSet}
+            patch: |-
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false
+  values:
+    ingress: {enabled: false}
+    image:
+      auth: {tag: "v2.189.0@sha256:385184459f57569c54c25209f51f3b2be99ddd7c4ce9e3555b5d3eea8447b7cf"}
+      db: {tag: "17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00"}
+      initDb: {tag: "17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325"}
+      rest: {tag: "v14.12@sha256:54000f24847d01a2c2302e0041cf0618b875c57fb48507d743cfa9aaa50bf43c"}
+      realtime: {tag: "v2.102.3@sha256:aa1c92c0cf326007563641730ec9da9c60478caa6853887775365fa2c097a471"}
+      imgproxy: {tag: "v3.30.1@sha256:3b709e4a0e5e8e0e959b556b7031229202b4b8e7e7d955c517ea7abed68ee34d"}
+      kong: {tag: "3.9.1@sha256:6addf50e6bd8d578314cb9ce4f2d2d1e3781d2edecef59f707e00c6e05d384f5"}
+      storage: {tag: "v1.60.4@sha256:c8eb9858eafec891a97c27125470aaad54703c3f4eb4d55ca7f1bf6c6411febf"}
+    service:
+      functions:
+        port: 8000
+    secret:
+      jwt:
+        secretRef: sockt-supabase
+        secretRefKey: {secret: jwtSecret}
+      db:
+        secretRef: sockt-supabase
+        secretRefKey: {password: dbPassword, database: dbDatabase}
+      smtp:
+        secretRef: sockt-supabase
+        secretRefKey: {username: smtpUsername, password: smtpPassword}
+      dashboard:
+        secretRef: sockt-supabase
+        secretRefKey: {username: dashboardUsername, password: dashboardPassword}
+      s3:
+        secretRef: sockt-supabase
+        secretRefKey: {keyId: s3KeyId, accessKey: s3AccessKey}
+      realtime:
+        secretRef: sockt-supabase
+        secretRefKey: {secretKeyBase: realtimeSecretKeyBase, dbEncKey: realtimeDbEncKey}
+      # Suppress the chart's default credentials for disabled services.
+      analytics: {secretRef: sockt-supabase}
+      meta: {secretRef: sockt-supabase}
+      # 0.8.0 reads these keys in storage even with the file backend.
+      minio:
+        secretRef: sockt-supabase
+        secretRefKey: {user: s3KeyId, password: s3AccessKey}
+    deployment:
+      analytics: {enabled: false}
+      meta: {enabled: false}
+      vector: {enabled: false}
+      minio: {enabled: false}
+      studio: {enabled: false}
+      functions: {enabled: true}
+      db:
+        resources:
+          requests: {cpu: 500m, memory: 1Gi}
+          limits: {memory: 4Gi}
+        readinessProbe:
+          exec:
+            command: [pg_isready, -h, "127.0.0.1", -p, "5432"]
+          periodSeconds: 10
+          timeoutSeconds: 5
+      kong:
+        readinessProbe:
+          tcpSocket: {port: 8000}
+      realtime:
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 1Gi}
+    environment:
+      auth:
+        - {name: API_EXTERNAL_URL, value: "https://sockt-staging.sulibot.com"}
+        - {name: GOTRUE_SITE_URL, value: "https://sockt-staging.sulibot.com"}
+        - {name: GOTRUE_URI_ALLOW_LIST, value: "https://sockt-staging.sulibot.com/*"}
+        - {name: GOTRUE_API_HOST, value: "0.0.0.0"}
+        - {name: GOTRUE_API_PORT, value: "9999"}
+        - {name: GOTRUE_DISABLE_SIGNUP, value: "true"}
+        - {name: GOTRUE_JWT_DEFAULT_GROUP_NAME, value: authenticated}
+        - {name: GOTRUE_JWT_ADMIN_ROLES, value: service_role}
+        - {name: GOTRUE_JWT_AUD, value: authenticated}
+        - {name: GOTRUE_JWT_EXP, value: "3600"}
+        - {name: GOTRUE_EXTERNAL_EMAIL_ENABLED, value: "true"}
+        - {name: GOTRUE_MAILER_AUTOCONFIRM, value: "false"}
+        - {name: GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED, value: "false"}
+        - {name: GOTRUE_EXTERNAL_PHONE_ENABLED, value: "false"}
+        - {name: GOTRUE_SMS_AUTOCONFIRM, value: "false"}
+        - {name: GOTRUE_MAILER_URLPATHS_CONFIRMATION, value: "/auth/v1/verify"}
+        - {name: GOTRUE_MAILER_URLPATHS_INVITE, value: "/auth/v1/verify"}
+        - {name: GOTRUE_MAILER_URLPATHS_RECOVERY, value: "/auth/v1/verify"}
+        - {name: GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE, value: "/auth/v1/verify"}
+        - {name: GOTRUE_SMTP_ADMIN_EMAIL, value: "sockt@example.invalid"}
+        - {name: GOTRUE_SMTP_SENDER_NAME, value: "Sockt Staging"}
+        - {name: GOTRUE_SMTP_HOST, value: sockt-mailpit}
+        - {name: GOTRUE_SMTP_PORT, value: "1025"}
+      kong:
+        - {name: KONG_DATABASE, value: "off"}
+        - {name: KONG_DECLARATIVE_CONFIG, value: "/usr/local/kong/kong.yml"}
+        - {name: KONG_DNS_ORDER, value: "A,CNAME,LAST"}
+        - {name: KONG_PROXY_LISTEN, value: "0.0.0.0:8000, [::]:8000"}
+        - {name: KONG_PLUGINS, value: "request-transformer,cors,key-auth,acl,basic-auth,post-function"}
+        - {name: KONG_NGINX_PROXY_PROXY_BUFFER_SIZE, value: 160k}
+        - {name: KONG_NGINX_PROXY_PROXY_BUFFERS, value: "64 160k"}
+        - {name: KONG_LOG_LEVEL, value: warn}
+        - {name: KONG_PROXY_ACCESS_LOG, value: "off"}
+        - {name: KONG_NGINX_WORKER_PROCESSES, value: "2"}
+    persistence:
+      db: {enabled: true, storageClassName: csi-rbd-rbd-vm-sc-retain, size: 20Gi}
+      storage: {enabled: true, storageClassName: csi-rbd-rbd-vm-sc-retain, size: 10Gi}
+      pgsodium: {enabled: true, storageClassName: csi-rbd-rbd-vm-sc-retain, size: 100Mi}
+      functions: {enabled: false}
+      imgproxy: {enabled: false}
+      deno: {enabled: false}
+      snippets: {enabled: false}

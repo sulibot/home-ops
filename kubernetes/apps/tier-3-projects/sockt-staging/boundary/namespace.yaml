@@ -1,0 +1,43 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sockt-staging
+  labels:
+    environment: staging
+    app.kubernetes.io/part-of: sockt
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sockt
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: sockt
+spec:
+  hard:
+    pods: "32"
+    persistentvolumeclaims: "5"
+    requests.storage: 40Gi
+    requests.memory: 8Gi
+    limits.memory: 16Gi
+    requests.cpu: "6"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+---
+# Several of the chart's init containers omit requests and limits.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: sockt
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {cpu: 50m, memory: 128Mi}
+      default: {memory: 512Mi}

@@ -1,0 +1,127 @@
+---
+# Empty Cilium ingress/egress arrays do not enable enforcement. Apply explicit
+# Kubernetes default deny to every pod including Jobs and unlabeled pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress: []
+  egress: []
+---
+# Nothing needs WAN access. Only the internal staging services, generated
+# chart pods, migration and the local mail sink share this instance label.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: sockt-local
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: sockt
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values: [sockt-web, sockt-mailpit]
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: {matchLabels: {app.kubernetes.io/instance: sockt}}
+      ports: &ports
+        - {protocol: TCP, port: 1025}
+        - {protocol: TCP, port: 3000}
+        - {protocol: TCP, port: 4000}
+        - {protocol: TCP, port: 5000}
+        - {protocol: TCP, port: 5001}
+        - {protocol: TCP, port: 5432}
+        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 9999}
+  egress:
+    - to:
+        - podSelector: {matchLabels: {app.kubernetes.io/instance: sockt}}
+      ports: *ports
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+# No outbound connections for either the mail sink or the web pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mail-sink
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: sockt-mailpit}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: supabase-auth, app.kubernetes.io/instance: sockt}
+      ports:
+        - {protocol: TCP, port: 1025}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gateway
+spec:
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: sockt
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [sockt-web, supabase-kong]
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports:
+            - {protocol: TCP, port: "8080"}
+            - {protocol: TCP, port: "8000"}
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: probes
+# A kubelet probes its own pods. Other nodes have no need for these ports.
+# Keep this list exact. verify.py compares it to every rendered network probe.
+specs:
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/instance: sockt
+        app.kubernetes.io/name: sockt-web
+    ingress:
+      - fromEntities: [host]
+        toPorts:
+          - ports: [{protocol: TCP, port: "8080"}]
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/instance: sockt
+        app.kubernetes.io/name: supabase-kong
+    ingress:
+      - fromEntities: [host]
+        toPorts:
+          - ports: [{protocol: TCP, port: "8000"}]
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/instance: sockt
+        app.kubernetes.io/name: supabase-functions
+    ingress:
+      - fromEntities: [host]
+        toPorts:
+          - ports: [{protocol: TCP, port: "8000"}]
+  - endpointSelector:
+      matchLabels:
+        app.kubernetes.io/instance: sockt
+        app.kubernetes.io/name: sockt-mailpit
+    ingress:
+      - fromEntities: [host]
+        toPorts:
+          - ports: [{protocol: TCP, port: "1025"}]
