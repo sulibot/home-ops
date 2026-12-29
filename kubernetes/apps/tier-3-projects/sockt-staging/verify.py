@@ -2,6 +2,7 @@
 """Render the actual Flux and Helm layers with a local copy of the chart."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -15,6 +16,8 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 NAMESPACE = "sockt-staging"
+CHART_ARCHIVE_SHA256 = "5aa07424e1137733642e3d765f0d64cd770cf929933a589459f4d2ad005e1416"
+CHART_TREE_SHA256 = "9b897e1bef82d9492d6b9be9d4f47b64fca842a9a608e6f30e57dc9b9c79deb2"
 STAGES = ("boundary", "data", "migrate", "app")
 IMAGE = "zot.sulibot.com/sockt-staging"
 READY_EXPR = (
@@ -200,6 +203,50 @@ def verify_stages(stages):
     return digest
 
 
+def verify_chart(chart):
+    if chart.is_file():
+        check(hashlib.sha256(chart.read_bytes()).hexdigest() == CHART_ARCHIVE_SHA256,
+              "Unexpected Supabase chart archive")
+        return
+    # Keep offline validation compatible with helm pull --untar. Include paths
+    # and file contents in a stable order, independent of mtimes and tar headers.
+    tree = hashlib.sha256()
+    for path in sorted(chart.rglob("*"), key=lambda entry: entry.relative_to(chart).as_posix()):
+        check(not path.is_symlink(), "Unexpected chart symlink")
+        if path.is_file():
+            tree.update(path.relative_to(chart).as_posix().encode() + b"\0")
+            tree.update(hashlib.sha256(path.read_bytes()).digest())
+    check(tree.hexdigest() == CHART_TREE_SHA256, "Unexpected Supabase chart contents")
+
+
+def verify_helm(release, repository):
+    check(repository == {"interval": "1h", "url": "https://supabase-community.github.io/supabase-kubernetes"}
+          and release.get("releaseName") == "sockt"
+          and release.get("chart") == {"spec": {
+              "chart": "supabase", "version": "0.8.0", "interval": "1h",
+              "sourceRef": {"kind": "HelmRepository", "name": "supabase-community"},
+          }}, "Unexpected Supabase chart identity")
+    check(set(release) == {"releaseName", "interval", "timeout", "maxHistory", "chart", "upgrade",
+                           "postRenderers", "values"}, "Unverified HelmRelease inputs")
+    renderers = release["postRenderers"]
+    check(len(renderers) == 1 and set(renderers[0]) == {"kustomize"}, "Unexpected Helm post-renderers")
+
+
+def verify_defaults(limits):
+    check(limits == {"limits": [{"type": "Container", "defaultRequest": {"cpu": "50m", "memory": "128Mi"},
+                                 "default": {"memory": "512Mi"}}]}, "Unexpected LimitRange defaults")
+
+
+def verify_container(pod, container):
+    check(not container.get("envFrom"), "Unexpected bulk environment source")
+    if container["image"].startswith(IMAGE):
+        security = pod["securityContext"]
+        check(security.get("runAsNonRoot") is True and security.get("runAsUser") == 10001
+              and security.get("runAsGroup") == 10001 and security.get("seccompProfile") == {"type": "RuntimeDefault"}
+              and container.get("securityContext") == {"allowPrivilegeEscalation": False,
+                  "readOnlyRootFilesystem": True, "capabilities": {"drop": ["ALL"]}}, "Unsafe Sockt container")
+
+
 def verify_kong(find):
     # The chart's empty apikey Secret only concerns optional asymmetric keys.
     # Kong authenticates our staging JWTs with its separately injected credentials.
@@ -237,8 +284,9 @@ def verify(chart, work, schemas):
         return found[0][field]
 
     release = find("HelmRelease", "sockt")
-    info = yaml.safe_load((chart / "Chart.yaml").read_text())
-    check(info["version"] == release["chart"]["spec"]["version"], "Wrong Supabase chart")
+    verify_helm(release, find("HelmRepository", "supabase-community"))
+    verify_chart(chart)
+    verify_defaults(find("LimitRange", "sockt"))
     values = work / "values.yaml"
     values.write_text(yaml.safe_dump(release["values"]))
     (work / "chart.yaml").write_text(run("helm", "template", "sockt", str(chart),
@@ -280,6 +328,7 @@ def verify(chart, work, schemas):
         check(pod["automountServiceAccountToken"] is False and not pod.get("hostNetwork"), meta["name"])
         check(template["metadata"]["labels"]["app.kubernetes.io/instance"] == "sockt", meta["name"])
         for container in pod["containers"] + pod.get("initContainers", []):
+            verify_container(pod, container)
             check(not any(p.get("hostPort") for p in container.get("ports", [])), "Host port exposure")
             component = template["metadata"]["labels"]["app.kubernetes.io/name"]
             probes.update((component, port) for port in network_probes(container))
@@ -296,7 +345,7 @@ def verify(chart, work, schemas):
                 check(env["SOCKT_ENV"]["value"] == "staging", "Staging guard missing")
                 allowed = {"web": {"SUPABASE_ANON_KEY"}, "migrate": {"SUPABASE_DB_URL"},
                            "functions": {"SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY"}}
-                check(set(env) == allowed[role] | {"SOCKT_ENV"} and not container.get("envFrom"),
+                check(set(env) == allowed[role] | {"SOCKT_ENV"},
                       f"Unexpected {role} credentials")
     verify_policies(manifests, probes)
     verify_migration(find("Job", "sockt-migrate"))
@@ -320,7 +369,7 @@ def verify(chart, work, schemas):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("chart", type=Path, help="Extracted Supabase chart directory")
+    parser.add_argument("chart", type=Path, help="Pinned Supabase chart archive or extracted directory")
     parser.add_argument("--schemas", action="store_true", help="Fetch and verify public CRD schemas")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:

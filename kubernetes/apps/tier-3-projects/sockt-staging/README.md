@@ -16,17 +16,22 @@ must use a separate profile and an allowlist restricted to the staging origin.
 ## Verify before promotion
 
 Use the Flux CLI, Helm, Kustomize, Python 3 with PyYAML and optionally kubeconform.
-Run from this directory. Supply an extracted local chart to keep validation offline.
+Run from this directory. Supply a local chart archive to keep validation offline.
 The optional `--schemas` flag fetches Kubernetes and custom resource schemas.
 
 ```sh
 chart_dir=$(mktemp -d)
-helm pull supabase --version 0.8.0 --repo https://supabase-community.github.io/supabase-kubernetes --untar --untardir "$chart_dir"
+helm pull supabase --version 0.8.0 --repo https://supabase-community.github.io/supabase-kubernetes --destination "$chart_dir"
 python3 -B test_verify.py
-python3 verify.py "$chart_dir/supabase" --schemas
+python3 verify.py "$chart_dir/supabase-0.8.0.tgz" --schemas
 ```
 
-The verifier renders the four stages and Helm post-render patches. It checks secret
+The verifier checks the SHA-256 of the local archive or extracted chart, the
+repository URL, release name, version and single post-renderer. Flux separately
+fetches that version. Once the data phase is ready, compare its HelmChart
+artifact digest with the reviewed archive before migration.
+
+The verifier renders all four stages and patches. It checks secret
 references with dummy values, application image equality, route and network policy
 boundaries, the Edge Service and every container's digest. It rejects any
 additional ingress peers, wider selectors, gateway ports or extra policies. It compares each
@@ -78,7 +83,8 @@ credentials are empty. No vault or cluster access is needed for this check.
    local cron jobs. The Job retries twice within a 15-minute deadline. Rehearse
    a delayed database startup in an isolated test and confirm a retry succeeds
    without duplicate migrations. A failed Job stays available for diagnosis.
-   Use a corrected image digest to replace it after investigating the cause.
+   If the image needs a fix, replace both digest pins with the corrected build.
+   For a transient failure with an unchanged digest, use the recovery steps below.
 6. Unsuspend `sockt-staging-app`. Its dependency checks the exact migration
    image, observed generation and Ready condition. Confirm both Deployments roll
    out and the private route has Accepted and ResolvedRefs conditions. Verify
@@ -89,6 +95,24 @@ credentials are empty. No vault or cluster access is needed for this check.
    that local cron reaches Edge over IPv4 and a synthetic tick is accepted.
    For later releases, update both digests together. Schema changes must support
    the prior application until the rollout finishes.
+
+## Retry a failed migration at the same digest
+
+An unchanged Job that exhausted retries remains failed across reconciliations.
+Confirm the local context and digest. Keep application promotion blocked.
+Inspect the failed pods, preserve private diagnostics and fix the transient
+cause. Verify the ledger is consistent and no migration pod is active. Only
+then delete the failed Job and reconcile its existing Flux definition.
+
+```sh
+kubectl -n sockt-staging wait --for=condition=Failed job/sockt-migrate --timeout=10s &&
+  kubectl -n sockt-staging delete job sockt-migrate --wait=true &&
+  flux -n flux-system reconcile kustomization sockt-staging-migrate --timeout=20m
+```
+
+Rehearse this in the disposable installation. Require one successful replacement
+Job at the same digest, the expected migration count and four local cron jobs.
+Stop on a ledger mismatch. Preserve completed Jobs.
 
 ## Synthetic login and recovery
 

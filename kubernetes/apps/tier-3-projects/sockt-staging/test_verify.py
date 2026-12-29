@@ -1,8 +1,11 @@
 """Mutate local staging manifests to ensure unsafe changes fail closed."""
 from copy import deepcopy
+from pathlib import Path
+import tempfile
 import unittest
 
-from verify import (HERE, STAGES, load, verify_migration, verify_policies,
+from verify import (HERE, STAGES, load, verify_chart, verify_container, verify_defaults,
+                    verify_helm, verify_migration, verify_policies,
                     verify_resource, verify_route, verify_service, verify_stages)
 
 
@@ -100,6 +103,64 @@ class ExposureChecks(unittest.TestCase):
                        {"type": "NodePort"}, {"selector": {}}, {"ports": [{"port": 5432}]}):
             with self.subTest(change=change), self.assertRaisesRegex(SystemExit, "Service"):
                 verify_service("sockt-web", {**self.web, **change})
+
+
+class HelmChecks(unittest.TestCase):
+    def setUp(self):
+        repository, release = load((HERE / "data/supabase.yaml").read_text())
+        self.repository = repository["spec"]
+        self.release = release["spec"]
+
+    def test_baseline(self):
+        verify_helm(self.release, self.repository)
+
+    def test_chart_source(self):
+        self.repository["url"] = "https://example.invalid"
+        with self.assertRaisesRegex(SystemExit, "identity"):
+            verify_helm(self.release, self.repository)
+
+    def test_chart_name(self):
+        self.release["chart"]["spec"]["chart"] = "another"
+        with self.assertRaisesRegex(SystemExit, "identity"):
+            verify_helm(self.release, self.repository)
+
+    def test_unverified_values(self):
+        self.release["valuesFrom"] = [{"kind": "Secret", "name": "override"}]
+        with self.assertRaisesRegex(SystemExit, "inputs"):
+            verify_helm(self.release, self.repository)
+
+    def test_additional_renderer(self):
+        self.release["postRenderers"].append({"kustomize": {"patches": []}})
+        with self.assertRaisesRegex(SystemExit, "post-renderers"):
+            verify_helm(self.release, self.repository)
+
+    def test_changed_chart_bytes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / "supabase-0.8.0.tgz"
+            archive.write_bytes(b"unexpected")
+            for path in (archive, Path(directory)):
+                with self.subTest(path=path), self.assertRaisesRegex(SystemExit, "Unexpected Supabase"):
+                    verify_chart(path)
+
+    def test_limit_range(self):
+        limits = next(o["spec"] for o in load((HERE / "boundary/namespace.yaml").read_text())
+                      if o["kind"] == "LimitRange")
+        verify_defaults(limits)
+        del limits["limits"][0]["defaultRequest"]["cpu"]
+        with self.assertRaisesRegex(SystemExit, "LimitRange"):
+            verify_defaults(limits)
+
+    def test_unsafe_runtime(self):
+        pod = load((HERE / "migrate/job.yaml").read_text())[0]["spec"]["template"]["spec"]
+        container = pod["containers"][0]
+        verify_container(pod, container)
+        container["securityContext"]["readOnlyRootFilesystem"] = False
+        with self.assertRaisesRegex(SystemExit, "Unsafe"):
+            verify_container(pod, container)
+
+    def test_chart_environment(self):
+        with self.assertRaisesRegex(SystemExit, "environment"):
+            verify_container({}, {"image": "postgres", "envFrom": [{"secretRef": {"name": "other"}}]})
 
 
 class PromotionChecks(unittest.TestCase):
