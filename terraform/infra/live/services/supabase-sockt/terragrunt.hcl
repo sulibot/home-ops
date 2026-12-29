@@ -2,6 +2,15 @@ include "root" {
   path = find_in_parent_folders("root.hcl")
 }
 
+terraform {
+  # Terragrunt 0.93 strips only the -var token from split arguments on saved
+  # plan apply. Scope the inherited label to plan, where it belongs.
+  extra_arguments "region_var" {
+    commands  = ["plan"]
+    arguments = ["-var=region=home-lab"]
+  }
+}
+
 # Auth settings for Sockt's Supabase project `sockt-stage-a` (ref
 # nagkxuryksmcdugwfsdh, us-west-2, free plan, in the SOCKT organisation), the
 # backend of the planner web app at https://sockt.app
@@ -16,7 +25,7 @@ include "root" {
 #   The project. It was created through the Supabase connector and is referenced
 #   by ref only, so nothing here can replace or delete it.
 #
-#   Schema, RLS and the /commands Edge Function. Versioned in sulibot/todo
+#   Schema, RLS and the /sockt Edge Function. Versioned in sulibot/todo
 #   (supabase/migrations, supabase/functions) and deployed by that repo's GitHub
 #   Actions.
 #
@@ -40,23 +49,27 @@ include "root" {
 #
 # Runbook: docs/runbooks/sockt-web.md
 
-locals {
-  credentials  = read_terragrunt_config(find_in_parent_folders("common/credentials.hcl"))
-  secrets_file = try(local.credentials.locals.secrets_file, local.credentials.inputs.secrets_file)
-}
-
+# Plan and apply through ../sockt/auth.py. Only the four auth values enter
+# the encrypted state. The operator token stays in the provider environment.
 generate "providers" {
   path      = "providers.tf"
   if_exists = "overwrite_terragrunt"
   contents  = <<EOF
-provider "sops" {}
+provider "supabase" {}
 
-data "sops_file" "secrets" {
-  source_file = "$${path.module}/../../common/secrets.sops.yaml"
-}
-
-provider "supabase" {
-  access_token = data.sops_file.secrets.data["supabase_access_token"]
+variable "sockt_auth" {
+  sensitive = true
+  nullable  = false
+  type = object({
+    sockt_google_client_secret    = string
+    sockt_microsoft_client_secret = string
+    plumb_smtp_sender             = string
+    plumb_smtp_password           = string
+  })
+  validation {
+    condition     = alltrue([for value in values(var.sockt_auth) : length(trimspace(value)) > 0])
+    error_message = "All four production auth settings must be present."
+  }
 }
 EOF
 }
@@ -69,8 +82,9 @@ terraform {
   backend "gcs" {}
 
   required_providers {
-    supabase = { source = "supabase/supabase", version = "~> 1.10" }
-    sops     = { source = "carlpett/sops",     version = "~> 1.4.0" }
+    # Retain the old provider until the previous SOPS data source leaves state.
+    sops     = { source = "carlpett/sops", version = "= 1.4.1" }
+    supabase = { source = "supabase/supabase", version = "= 1.11.1" }
   }
 }
 
@@ -84,7 +98,7 @@ locals {
   site_url    = "https://sockt.app"
 
   google_client_id     = "731195895468-5m83s2hn3ne29jev7bfif1p9ebiam4et.apps.googleusercontent.com"
-  google_client_secret = try(data.sops_file.secrets.data["sockt_google_client_secret"], null)
+  google_client_secret = var.sockt_auth.sockt_google_client_secret
 
   # "Continue with Microsoft" (Supabase calls the provider azure). The app
   # registration "Sockt" lives in the Default Directory of sulibot@gmail.com
@@ -92,10 +106,10 @@ locals {
   # client id is below and its secret is in sops as
   # `sockt_microsoft_client_secret` (the same secret the calendar function uses
   # as MICROSOFT_CLIENT_SECRET; 1Password "Sockt Microsoft app", expires
-  # 2028-12). With either one unset, this unit leaves azure off.
+  # 2028-12). Missing credentials block changes.
   # /common takes personal Microsoft accounts and work or school ones.
   microsoft_client_id     = "6f897e6a-bf50-46d1-b550-264eec988973"
-  microsoft_client_secret = try(data.sops_file.secrets.data["sockt_microsoft_client_secret"], null)
+  microsoft_client_secret = var.sockt_auth.sockt_microsoft_client_secret
 
   # The sign-in code mail: one sentence, the code, no images, no link.
   code_mail = <<-HTML
@@ -106,27 +120,27 @@ locals {
     </div>
   HTML
 
-  # Set only once the secret is in sops; until then the dashboard's values stand.
-  # Picked by index from a two-element tuple, not with `cond ? {} : {...}`: a
-  # conditional unifies both arms to map(string), which turns the booleans into
-  # "true"/"false" strings that the Supabase auth API refuses.
-  google = [{}, {
+  google = {
     external_google_enabled          = true
     external_google_client_id        = local.google_client_id
     external_google_secret           = local.google_client_secret
     external_google_skip_nonce_check = false
-  }][local.google_client_secret == null ? 0 : 1]
+  }
 
-  microsoft = [{}, {
+  microsoft = {
     external_azure_enabled   = true
     external_azure_client_id = local.microsoft_client_id
     external_azure_secret    = local.microsoft_client_secret
     external_azure_url       = "https://login.microsoftonline.com/common"
-  }][local.microsoft_client_id == null || local.microsoft_client_secret == null ? 0 : 1]
+  }
 }
 
 resource "supabase_settings" "sockt" {
   project_ref = local.project_ref
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   auth = jsonencode(merge({
     site_url = local.site_url
@@ -157,11 +171,11 @@ resource "supabase_settings" "sockt" {
     mailer_otp_exp         = 600
     mailer_otp_length      = 6
 
-    smtp_admin_email      = data.sops_file.secrets.data["plumb_smtp_sender"]
+    smtp_admin_email      = var.sockt_auth.plumb_smtp_sender
     smtp_host             = "smtp.resend.com"
     smtp_port             = "587"
     smtp_user             = "resend"
-    smtp_pass             = data.sops_file.secrets.data["plumb_smtp_password"]
+    smtp_pass             = var.sockt_auth.plumb_smtp_password
     smtp_sender_name      = "Sockt"
     rate_limit_email_sent = 100
 

@@ -1,0 +1,7 @@
+.runtime/
+*.tfplan
+*.tfvars*
+*.tfstate*
+crash*.log
+__pycache__/
+!*/.terraform.lock.hcl
