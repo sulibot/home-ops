@@ -70,7 +70,7 @@ metadata:
   namespace: flux-system
   labels: {layer: application, environment: staging, critical: "false"}
 spec:
-  suspend: true
+  suspend: false
   dependsOn:
     - name: sockt-staging-migrate
       # An older successful Job cannot unlock a new image. The expression
