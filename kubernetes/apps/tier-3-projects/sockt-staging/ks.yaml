@@ -30,7 +30,7 @@ metadata:
   namespace: flux-system
   labels: {layer: data, environment: staging, critical: "false"}
 spec:
-  suspend: true
+  suspend: false
   dependsOn:
     - name: sockt-staging-boundary
   path: ./kubernetes/apps/tier-3-projects/sockt-staging/data
