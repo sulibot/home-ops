@@ -1,0 +1,21 @@
+# Apply with the separate receipt worker after its staging namespace exists.
+# Cilium checks the destination behind the TLS gateway for in-cluster clients.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: receipt-staging-backend
+  namespace: sockt-receipt-staging
+spec:
+  endpointSelector:
+    matchLabels:
+      app: care-receipt
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": sockt-staging
+            "k8s:app.kubernetes.io/instance": sockt
+            "k8s:app.kubernetes.io/name": supabase-kong
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP

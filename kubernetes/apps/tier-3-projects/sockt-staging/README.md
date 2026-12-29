@@ -143,3 +143,20 @@ drain any workers separately. Keep the default deny policy and retained volumes.
 For rollback, verify the previous schema remains compatible and use a reviewed
 forward repair if necessary. The migration ledger rejects a missing or altered
 migration. Never restore over another project.
+
+## Staging receipt workers
+
+The receipt workers have a separate release and namespace. After applying
+their base deny policy and restricted DNS and TLS rules, run
+`kubectl --context=admin@sol apply -f receipt-egress.yaml` from this directory.
+Cilium checks the backend selected by the internal HTTPS gateway. Only
+the staging receipt pods can use this additional outbound rule, and only
+to the staging Kong pods on TCP 8000. The existing ingress rule still
+requires the gateway identity. Do not grant direct worker ingress to Kong.
+The client must keep using the staging HTTPS hostname.
+
+Verify both replicas, an authenticated disabled response, denial with
+an invalid key and an independent Cloud probe before promotion. For
+rollback, first disable staging receipt control in the database. Then
+remove this policy with `kubectl --context=admin@sol delete -f receipt-egress.yaml`.
+The staging application and production policy are independent.
