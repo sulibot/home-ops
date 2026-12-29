@@ -8,7 +8,7 @@ metadata:
   namespace: flux-system
   labels: {layer: infrastructure, environment: staging, critical: "false"}
 spec:
-  suspend: true
+  suspend: false
   dependsOn:
     - name: secrets-ready
     - name: ingress-ready
