@@ -1,0 +1,54 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sockt-web
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: sockt-web}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: sockt-web, app.kubernetes.io/instance: sockt}
+    spec:
+      serviceAccountName: sockt
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: web
+          image: zot.sulibot.com/sockt-staging:unpromoted
+          args: [web]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: SOCKT_ENV, value: staging}
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef: {name: sockt-supabase, key: anonKey}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sockt-web
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv6]
+  selector: {app.kubernetes.io/name: sockt-web}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

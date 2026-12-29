@@ -1,0 +1,45 @@
+---
+# Force replacement only for this immutable Job when the image digest changes.
+# Keep the completed Job so periodic Flux reconciliation does not rerun it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: sockt-migrate
+  annotations:
+    kustomize.toolkit.fluxcd.io/force: enabled
+spec:
+  # The advisory lock and single transaction permit bounded retries if
+  # Auth or Storage takes longer than the migrator's first readiness wait.
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: sockt-migrate, app.kubernetes.io/instance: sockt}
+    spec:
+      serviceAccountName: sockt
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: migrate
+          image: zot.sulibot.com/sockt-staging:unpromoted
+          args: [migrate]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: SOCKT_ENV, value: staging}
+            - name: SUPABASE_DB_URL
+              valueFrom:
+                secretKeyRef: {name: sockt-supabase, key: migrateUrl}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}

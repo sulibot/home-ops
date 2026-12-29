@@ -1,0 +1,92 @@
+---
+# Promotion follows production verification. Activate the boundary first, test
+# egress, then enable data. Never unsuspend the last two without an image pin.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sockt-staging-boundary
+  namespace: flux-system
+  labels: {layer: infrastructure, environment: staging, critical: "false"}
+spec:
+  suspend: true
+  dependsOn:
+    - name: secrets-ready
+    - name: ingress-ready
+    - name: storage-ready
+  path: ./kubernetes/apps/tier-3-projects/sockt-staging/boundary
+  sourceRef: {kind: GitRepository, name: flux-system}
+  interval: 15m
+  retryInterval: 1m
+  timeout: 5m
+  # Orphan the namespace and its deny policy if the tier entry is removed.
+  deletionPolicy: Orphan
+  prune: false
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sockt-staging-data
+  namespace: flux-system
+  labels: {layer: data, environment: staging, critical: "false"}
+spec:
+  suspend: true
+  dependsOn:
+    - name: sockt-staging-boundary
+  path: ./kubernetes/apps/tier-3-projects/sockt-staging/data
+  sourceRef: {kind: GitRepository, name: flux-system}
+  interval: 15m
+  retryInterval: 1m
+  timeout: 25m
+  deletionPolicy: Orphan
+  prune: true
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sockt-staging-migrate
+  namespace: flux-system
+  labels: {layer: data, environment: staging, critical: "false"}
+spec:
+  suspend: true
+  dependsOn:
+    - name: sockt-staging-data
+  path: ./kubernetes/apps/tier-3-projects/sockt-staging/migrate
+  sourceRef: {kind: GitRepository, name: flux-system}
+  images:
+    - name: zot.sulibot.com/sockt-staging
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  interval: 15m
+  retryInterval: 1m
+  timeout: 20m
+  prune: true
+  wait: true
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: sockt-staging-app
+  namespace: flux-system
+  labels: {layer: application, environment: staging, critical: "false"}
+spec:
+  suspend: true
+  dependsOn:
+    - name: sockt-staging-migrate
+      # An older successful Job cannot unlock a new image. The expression
+      # replaces Flux's standard check, so keep the generation and Ready tests.
+      readyExpr: >-
+        (!has(dep.spec.suspend) || !dep.spec.suspend) &&
+        dep.spec.images[0].digest == self.spec.images[0].digest &&
+        dep.metadata.generation == dep.status.observedGeneration &&
+        dep.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
+  path: ./kubernetes/apps/tier-3-projects/sockt-staging/app
+  sourceRef: {kind: GitRepository, name: flux-system}
+  images:
+    - name: zot.sulibot.com/sockt-staging
+      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  interval: 15m
+  retryInterval: 1m
+  timeout: 8m
+  prune: true
+  wait: true

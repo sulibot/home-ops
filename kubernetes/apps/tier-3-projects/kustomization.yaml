@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - ./engineering-staging/ks.yaml
   - ./onward-staging-runtime/ks.yaml
+  - ./sockt-staging/ks.yaml

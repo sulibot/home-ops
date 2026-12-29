@@ -1,0 +1,51 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sockt-functions
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: supabase-functions, app.kubernetes.io/instance: sockt}
+  template:
+    metadata:
+      # The chart's internal Service and Kong route use this exact selector.
+      labels: {app.kubernetes.io/name: supabase-functions, app.kubernetes.io/instance: sockt}
+    spec:
+      serviceAccountName: sockt
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: functions
+          image: zot.sulibot.com/sockt-staging:unpromoted
+          args: [functions]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: SOCKT_ENV, value: staging}
+            - {name: SUPABASE_URL, value: "http://sockt-supabase-kong:8000"}
+            - name: SUPABASE_ANON_KEY
+              valueFrom:
+                secretKeyRef: {name: sockt-supabase, key: anonKey}
+            - name: SUPABASE_SERVICE_ROLE_KEY
+              valueFrom:
+                secretKeyRef: {name: sockt-supabase, key: serviceKey}
+          ports:
+            - {name: http, containerPort: 8000}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}

@@ -1,0 +1,51 @@
+---
+# Disposable inbox. Only SMTP is reachable from other staging pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sockt-mailpit
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: sockt-mailpit}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: sockt-mailpit, app.kubernetes.io/instance: sockt}
+    spec:
+      serviceAccountName: sockt
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mailpit
+          image: axllent/mailpit:v1.27.8@sha256:6abc8e633df15eaf785cfcf38bae48e66f64beecdc03121e249d0f9ec15f0707
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          env:
+            - {name: MP_SMTP_AUTH_ACCEPT_ANY, value: "1"}
+            - {name: MP_SMTP_AUTH_ALLOW_INSECURE, value: "1"}
+            - {name: MP_MAX_MESSAGES, value: "100"}
+            - {name: MP_DISABLE_VERSION_CHECK, value: "1"}
+          readinessProbe:
+            tcpSocket: {port: 1025}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 100Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sockt-mailpit
+spec:
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv4]
+  selector: {app.kubernetes.io/name: sockt-mailpit}
+  ports:
+    - {name: smtp, port: 1025, targetPort: 1025}
