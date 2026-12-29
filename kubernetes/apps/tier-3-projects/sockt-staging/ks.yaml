@@ -49,14 +49,14 @@ metadata:
   namespace: flux-system
   labels: {layer: data, environment: staging, critical: "false"}
 spec:
-  suspend: true
+  suspend: false
   dependsOn:
     - name: sockt-staging-data
   path: ./kubernetes/apps/tier-3-projects/sockt-staging/migrate
   sourceRef: {kind: GitRepository, name: flux-system}
   images:
     - name: zot.sulibot.com/sockt-staging
-      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      digest: sha256:3cd802bcdfaf37fd04996911c7a313b6a11f6ddc617eaf6cedeaafc13df88eb4
   interval: 15m
   retryInterval: 1m
   timeout: 20m
@@ -84,7 +84,7 @@ spec:
   sourceRef: {kind: GitRepository, name: flux-system}
   images:
     - name: zot.sulibot.com/sockt-staging
-      digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+      digest: sha256:3cd802bcdfaf37fd04996911c7a313b6a11f6ddc617eaf6cedeaafc13df88eb4
   interval: 15m
   retryInterval: 1m
   timeout: 8m
