@@ -31,8 +31,8 @@ spec:
         - |
           import socket
           # Positive DNS control, then a forbidden cross-namespace TCP handshake
-          # to a known running local service. Never send application data.
-          addresses = socket.getaddrinfo("kubernetes.default.svc", 443, type=socket.SOCK_STREAM)
+          # to the dual-stack CoreDNS metrics service. Never send application data.
+          addresses = socket.getaddrinfo("kube-dns.kube-system.svc", 9153, type=socket.SOCK_STREAM)
           if not addresses:
               raise SystemExit("No cluster DNS response")
           for family, kind, proto, _, endpoint in addresses:
@@ -43,4 +43,4 @@ spec:
                   except TimeoutError:
                       continue
                   raise SystemExit("Unexpected cross-namespace access")
-          print("DNS resolved. Control-plane TCP timed out as expected.")
+          print("DNS resolved. DNS metrics TCP timed out as expected.")

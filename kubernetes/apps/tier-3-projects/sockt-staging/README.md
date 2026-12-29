@@ -61,7 +61,7 @@ credentials are empty. No vault or cluster access is needed for this check.
    Kong, storage, web and Edge so their environment variables refresh.
 3. Change only `sockt-staging-boundary` to `suspend: false` in `ks.yaml` and
    reconcile that GitOps change. Verify the namespace, quota, policies and the
-   Ready condition on the ExternalSecret. Check the Kubernetes context and run
+   Ready condition on the ExternalSecret. Check that kube-dns has both IPv4 and IPv6 metrics endpoints on TCP 9153. Check the Kubernetes context and run
    the disposable control below. It sends no HTTP requests. Inspect Cilium's
    policy verdict to distinguish a denied connection from a network fault.
 
