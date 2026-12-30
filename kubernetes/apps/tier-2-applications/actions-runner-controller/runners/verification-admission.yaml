@@ -26,14 +26,12 @@ metadata:
   name: agentic-verification
   namespace: actions-runner-system
 spec:
-  # Keep one pod of admission headroom above maxRunners. The scale-set ceiling
-  # remains two; matching the quota exactly makes normal saturation look like
-  # an exhausted-namespace incident to kube-prometheus-stack.
-  # Memory is three pods at the Onward runner's 2Gi request.
+  # Two standard Onward runners and one browser runner, each 1 CPU / 2 GiB.
+  # Allow one extra reservation for turnover without raising the pool sizes.
   hard:
-    count/pods: "3"
-    requests.cpu: "3"
-    requests.memory: 6Gi
+    count/pods: "4"
+    requests.cpu: "4"
+    requests.memory: 8Gi
   scopeSelector:
     matchExpressions:
       - operator: In

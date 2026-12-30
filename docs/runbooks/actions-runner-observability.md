@@ -23,7 +23,7 @@ kubectl get ciliumclusterwidenetworkpolicy actions-runner-jobs-onward
 
 Expected long-lived pods are one controller and one listener per scale set.
 Runner pods remain ephemeral and scale from zero to each set's configured
-maximum.
+maximum. Onward uses two standard slots and one [Chrome slot](onward-browser-runner-image.md).
 
 ## Confirm scraping
 
@@ -124,14 +124,11 @@ Do not page on ordinary test failure or simple saturation at `maxRunners`.
 
 ## Network boundary
 
-During the canary, ARC-created `onward-runner` pods in
-`actions-runner-system` accept no ingress and may egress only to cluster DNS
-and public IPv4 destinations. IPv6 egress is denied during the canary because
-the PVE management plane has both ULA and delegated GUA addresses. Cluster,
-node, API-server, RFC1918, carrier-grade NAT, loopback, unique-local, and
-link-local ranges are denied. This blocks Kubernetes, ARC secrets, the private
-LAN/PVE management plane, Prometheus, Loki, Grafana, OpenTelemetry, and other
-private services. Controller and listener metrics accept ingress only from
+The `actions-runner-jobs-onward` policy selects both `onward-runner` and
+`onward-browser-runner` job pods. It permits cluster DNS and HTTPS to the
+listed GitHub, artifact and npm hosts. Chrome comes from the pinned runner
+image. Neither job needs access to the internal registry. Staging has a
+separate policy. Controller and listener metrics accept ingress only from
 Prometheus and the Kubernetes host.
 
 If a repository legitimately requires a private dependency, add the smallest

@@ -418,13 +418,14 @@ trusted default-branch harness. It ran `affected` and `security` independently,
 included the fast checks in `affected`, and retained provenance for seven days.
 
 Onward now runs its test and database jobs on the same verification scale set.
-Browser checks and deployments use separate runners. The verification scale
-set in `home-ops` has these settings.
+The [browser walk](../runbooks/onward-browser-runner-image.md) has a separate
+scale set and shares the verification quota. Deployments stay outside that quota.
 
-- Zero idle runners and at most two concurrent runners.
-- A priority class quota of three pods, 3 CPU and 6 GiB of memory requests.
+- Zero idle runners, two standard slots and one browser slot.
+- A priority class quota of four pods, 4 CPU and 8 GiB of memory requests.
   The extra pod provides admission headroom during turnover.
-- Each pod requests 1 CPU and 2 GiB and can use up to 4 CPU and 6 GiB.
+- Each verification pod requests 1 CPU and 2 GiB and can use up to 4 CPU.
+  Standard jobs have a 6 GiB limit and the browser job has a 4 GiB limit.
 
 On 2026-12-30 UTC, no eligible worker could reserve 6 GiB for the former
 typed lint workload. Onward had removed that step. Across 32 runner pods
