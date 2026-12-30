@@ -6,9 +6,11 @@ resources:
   - ./verification-admission.yaml
   - ./home-ops
   - ./onward
-  - ./onward-browser
   - ./onward-staging
   - ./todo
   - ./handbook
   - ./design-system
   - ./tablethread
+  - ./onward-browser
+  - ./todo-browser
+  - ./tablethread-browser

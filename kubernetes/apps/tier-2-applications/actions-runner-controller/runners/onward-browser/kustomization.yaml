@@ -1,7 +1,29 @@
 ---
-# yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ./externalsecret.yaml
-  - ./helmrelease.yaml
+  - ../browser-base
+patches:
+  - target:
+      kind: HelmRelease
+      name: browser-runner
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: onward-browser-runner
+      - op: replace
+        path: /spec/values/githubConfigUrl
+        value: https://github.com/sulibot/onward
+      - op: replace
+        path: /spec/values/githubConfigSecret
+        value: onward-browser-runner-secret
+  - target:
+      kind: ExternalSecret
+      name: browser-runner
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: onward-browser-runner
+      - op: replace
+        path: /spec/target/name
+        value: onward-browser-runner-secret

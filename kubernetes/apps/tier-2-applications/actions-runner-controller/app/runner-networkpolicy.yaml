@@ -11,7 +11,7 @@ spec:
     matchExpressions:
       - key: actions.github.com/scale-set-name
         operator: In
-        values: [onward-runner, onward-browser-runner]
+        values: [onward-runner, onward-browser-runner, todo-browser-runner, tablethread-browser-runner]
   enableDefaultDeny:
     ingress: true
     egress: true
