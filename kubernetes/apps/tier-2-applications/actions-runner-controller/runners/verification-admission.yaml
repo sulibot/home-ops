@@ -1,4 +1,14 @@
 ---
+# Keep the existing per-repository limits separate from the Chrome quota.
+# A default-priority job can otherwise evict a browser pod mid-test.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: studio-standard
+description: Queue Studio and product jobs at the same priority as their browser checks.
+preemptionPolicy: Never
+value: -10
+---
 apiVersion: scheduling.k8s.io/v1
 kind: PriorityClass
 metadata:
