@@ -14,3 +14,4 @@ resources:
   - ./onward-browser
   - ./todo-browser
   - ./tablethread-browser
+  - ./studio-browser-canary
