@@ -121,11 +121,13 @@ spec:
               protocol: TCP
     # Podium's deploy (onward .github/workflows/design-review-deploy.yml) may
     # run on this main-only lane: wrangler talks to the Cloudflare API, and the
-    # job then checks that podium.sulibot.com answers. Only main runs here, so
+    # job checks podium.sulibot.com. The production smoke test checks
+    # onward.jobs on the same trusted runner. Only main runs here, so
     # the Cloudflare token never reaches candidate code on onward-runner.
     - toFQDNs:
         - matchName: api.cloudflare.com
         - matchName: podium.sulibot.com
+        - matchName: onward.jobs
       toPorts:
         - ports:
             - port: "443"
