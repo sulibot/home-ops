@@ -292,7 +292,7 @@ resource "github_actions_variable" "access_aud" {
 # Event-driven starts
 # ---------------------------------------------------------------------------
 
-# A merge to a product's main branch sends a push webhook to the Worker, which
+# Product pushes and completed browser runs notify the Worker, which
 # starts a Studio build; the build starts Claude on anything new. Keep the repo
 # list aligned with studio/products.json in sulibot/handbook.
 locals {
@@ -309,7 +309,7 @@ resource "random_password" "webhook" {
 resource "github_repository_webhook" "studio" {
   for_each   = toset(local.product_repos)
   repository = each.value
-  events     = ["push"]
+  events     = ["push", "workflow_run"]
   active     = true
   configuration {
     url          = "https://$${local.hostname}/api/hook/github"

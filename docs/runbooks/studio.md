@@ -94,3 +94,11 @@ Check: each product repo's Settings > Webhooks shows a green ping to
 
 `npx wrangler@4 rollback --name studio`. Setting `studio_worker_exists = false`
 removes the custom domain and takes the site offline.
+
+## Browser results
+
+Keep both push and workflow_run enabled on the signed Studio hook. Studio
+filters completion events to the registered branch and browser workflow.
+When a product is added, update product_repos here and studio/products.json
+in Handbook. Check the hook delivery, the Studio build and the commit shown
+under Evidence → Checks. Browser failures must refresh the view too.
