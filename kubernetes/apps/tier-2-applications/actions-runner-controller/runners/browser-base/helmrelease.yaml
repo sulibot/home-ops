@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &name onward-browser-runner
+  name: browser-runner
 spec:
   chartRef:
     kind: OCIRepository
@@ -22,10 +22,10 @@ spec:
       strategy: rollback
     timeout: 10m
   values:
-    githubConfigUrl: https://github.com/sulibot/onward
-    githubConfigSecret: onward-browser-runner-secret
+    githubConfigUrl: https://github.com/sulibot/placeholder
+    githubConfigSecret: browser-runner-secret
     minRunners: 0
-    # One disposable Chrome pod for the Onward checks.yml walk job.
+    # One disposable Chrome pod per repository.
     maxRunners: 1
     # Aggregate at metric creation time. Excluding git refs, job names, and run
     # IDs keeps series cardinality bounded without scrape-time label collapse.
@@ -102,7 +102,7 @@ spec:
         containers:
           - name: runner
             # Build and publish before updating this pin. See the browser runner runbook.
-            image: zot.sulibot.com/onward-browser-runner:2.338.2-chrome159.0.8154.112@sha256:815a310d007dfc1f18a007d4448ba6bd690c0f6464273b55613a1e70af5f4ce1
+            image: zot.sulibot.com/studio-browser-runner:2.338.2-chrome159.0.8154.112@sha256:815a310d007dfc1f18a007d4448ba6bd690c0f6464273b55613a1e70af5f4ce1
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
