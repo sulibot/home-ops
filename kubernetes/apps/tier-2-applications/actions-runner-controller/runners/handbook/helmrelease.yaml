@@ -71,6 +71,7 @@ spec:
         # Workflow steps must not receive Kubernetes API credentials or the
         # ARC App secret.
         automountServiceAccountToken: false
+        priorityClassName: studio-standard
         dnsConfig:
           options:
             - name: ndots

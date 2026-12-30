@@ -421,11 +421,16 @@ Onward now runs its test and database jobs on the same verification scale set.
 The [browser walk](../runbooks/onward-browser-runner-image.md) has a separate
 scale set and shares the verification quota. Deployments stay outside that quota.
 
-- Zero idle runners, two standard slots and one browser slot.
-- A priority class quota of four pods, 4 CPU and 8 GiB of memory requests.
+- Zero idle runners, two standard Onward slots and one browser slot each for
+  Sockt, Onward and Tablethread.
+- A priority class quota of six pods, 6 CPU and 12 GiB of memory requests.
   The extra pod provides admission headroom during turnover.
 - Each verification pod requests 1 CPU and 2 GiB and can use up to 4 CPU.
-  Standard jobs have a 6 GiB limit and the browser job has a 4 GiB limit.
+  Standard Onward jobs have a 6 GiB limit and browser jobs have a 4 GiB limit.
+- Standard Sockt, Handbook and Tablethread pools have separate scale limits.
+  Their studio-standard class matches the verification and staging priority
+  of -10 with preemption disabled. A burst of these jobs waits for resources
+  instead of terminating a running browser check.
 
 On 2026-12-30 UTC, no eligible worker could reserve 6 GiB for the former
 typed lint workload. Onward had removed that step. Across 32 runner pods
