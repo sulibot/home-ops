@@ -26,7 +26,7 @@ metadata:
   name: agentic-verification
   namespace: actions-runner-system
 spec:
-  # Two standard Onward runners and three browser runners, each 1 CPU / 2 GiB.
+  # Standard Onward runners and browser runners, each 1 CPU / 2 GiB.
   # Allow one extra reservation for turnover without raising the pool sizes.
   hard:
     count/pods: "6"

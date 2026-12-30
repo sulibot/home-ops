@@ -74,3 +74,10 @@ Render the runners kustomization and check the repository, secret and
 scale set names. To retire a project, drain the jobs, remove its overlay,
 then remove its network selector and subtract one pod, one CPU and 2Gi
 from the verification quota. Never install browser-base directly.
+
+```sh
+for repo in todo onward tablethread; do
+  kubectl -n actions-runner-system get autoscalingrunnerset "$repo-browser-runner"
+  gh run list -R "sulibot/$repo" --workflow browser-checks.yml --event push --limit 3
+done
+```
