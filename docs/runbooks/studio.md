@@ -102,3 +102,34 @@ filters completion events to the registered branch and browser workflow.
 When a product is added, update product_repos here and studio/products.json
 in Handbook. Check the hook delivery, the Studio build and the commit shown
 under Evidence → Checks. Browser failures must refresh the view too.
+
+## Automatic project creation
+
+For new private projects use Handbook's Drive command, create.mjs. The three
+original hooks remain Terraform-managed. Leave new projects out of product_repos.
+The owner workstation runs scripts/studio-access.mjs against the immutable
+GitHub repository ID. The GitHub App installation already covers new private
+repos. A matching Helm release and running scale set confirm registration.
+
+The check reads only the Studio token field with SOPS and verifies GitHub
+access. The hook step reads the Studio state object in memory with gcloud
+and derives an individual signing key from random_password.webhook and the
+repository ID. Keep the state and credentials off runners and out of logs.
+If that password rotates, rerun the hook step for each generated registration
+from a trusted main checkout after the Worker receives the new key.
+
+The only automatic infrastructure diff adds the generated runner overlay,
+one runner reference, one network policy label and one quota slot. The
+creator waits for the Flux workflow on the exact revision. If the policy,
+main branch or PR changed, resolve the discrepancy and run Drive again.
+A failed first Chrome job leaves the repository private and outside Studio.
+Check the job logs and retry the failed job after fixing its cause.
+
+To retire a project, remove its Handbook entry first, disable its signed
+hook and remove its runner overlay, reference, policy label and quota slot
+in a reviewed infrastructure PR. Preserve the project and research unless
+the owner explicitly authorizes deletion.
+Find generated registrations by githubId in Handbook's studio/products.json.
+After rotation, verify a new delivery and dispatch a Studio build to refresh
+any missed events. Existing Terraform-managed repositories are excluded from
+the automatic hook command.
