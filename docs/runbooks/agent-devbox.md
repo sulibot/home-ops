@@ -118,7 +118,9 @@ including the web build and the in-process PGlite database rehearsal. Staging
 and browser jobs use separate runners. If jobs stay queued, check pending
 pod events and the unreserved memory on each eligible worker. Compare the
 request with recent working sets before resizing. Keep the verification
-quota at three requests for two concurrent jobs plus admission headroom.
+quota at four requests for two standard jobs, one [browser
+job](onward-browser-runner-image.md) and one spare reservation during turnover.
+Staging uses a separate priority class.
 Before Flux enables the scale set, confirm that the existing `actions-runner`
 GitHub App installation includes the private `sulibot/onward` repository.
 
