@@ -39,9 +39,9 @@ spec:
   # Standard Onward runners and browser runners, each 1 CPU / 2 GiB.
   # Allow one extra reservation for turnover without raising the pool sizes.
   hard:
-    count/pods: "6"
-    requests.cpu: "6"
-    requests.memory: 12Gi
+    count/pods: "7"
+    requests.cpu: "7"
+    requests.memory: 14Gi
   scopeSelector:
     matchExpressions:
       - operator: In

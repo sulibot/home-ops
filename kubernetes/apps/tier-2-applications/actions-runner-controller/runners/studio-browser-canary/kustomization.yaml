@@ -1,0 +1,29 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../browser-base
+patches:
+  - target:
+      kind: HelmRelease
+      name: browser-runner
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: studio-browser-canary-runner
+      - op: replace
+        path: /spec/values/githubConfigUrl
+        value: https://github.com/sulibot/studio-browser-canary
+      - op: replace
+        path: /spec/values/githubConfigSecret
+        value: studio-browser-canary-runner-secret
+  - target:
+      kind: ExternalSecret
+      name: browser-runner
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: studio-browser-canary-runner
+      - op: replace
+        path: /spec/target/name
+        value: studio-browser-canary-runner-secret
