@@ -413,25 +413,25 @@ Do not use Kubernetes for every edit-time command. A five-second check should no
 a pod. Do not split gates whose setup or shared build cost exceeds the saved
 execution time.
 
-The Onward burst workflow accepts a signed `repository_dispatch` only after the
-trusted workflow and harness wrapper are present on the default branch. It runs
-`affected` and `security` as independent ARC jobs; `affected` already contains
-the fast checks, so a third `fast` job would duplicate work. It uploads harness
-artifacts and provenance for seven days. The scale set is represented in
-`home-ops` IaC and configured with:
+The original burst workflow used a signed `repository_dispatch` with a
+trusted default-branch harness. It ran `affected` and `security` independently,
+included the fast checks in `affected`, and retained provenance for seven days.
 
-- `minRunners: 0`;
-- `maxRunners: 2`;
-- a shared PriorityClass-scoped quota of two pods, 2 CPU, and 6 GiB memory;
-- per-pod requests of 1 CPU and 3 GiB memory; and
-- per-pod limits of 4 CPU and 4 GiB memory.
+Onward now runs its test and database jobs on the same verification scale set.
+Browser checks and deployments use separate runners. The verification scale
+set in `home-ops` has these settings.
 
-No idle runner pod is retained. Listener/controller overhead remains.
+- Zero idle runners and at most two concurrent runners.
+- A priority class quota of three pods, 3 CPU and 6 GiB of memory requests.
+  The extra pod provides admission headroom during turnover.
+- Each pod requests 1 CPU and 2 GiB and can use up to 4 CPU and 6 GiB.
 
-The requests reflect measured peaks of approximately 3.5 CPU and 2.95 GiB
-working set. Increase the shared quota only with measured queue pressure and
-dedicated runner capacity; per-repository scale sets without a shared ceiling
-do not create safe horizontal scale.
+On 2026-12-30 UTC, no eligible worker could reserve 6 GiB for the former
+typed lint workload. Onward had removed that step. Across 32 runner pods
+over the preceding 15 days, the largest sampled container working set was
+571 MiB. The request includes margin for short peaks between samples.
+Recheck usage and node capacity when workloads change. Listener and
+controller overhead continues while the scale set is idle.
 
 ### Kubernetes workload boundary
 

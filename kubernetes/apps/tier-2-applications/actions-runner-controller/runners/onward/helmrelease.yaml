@@ -25,8 +25,8 @@ spec:
     githubConfigUrl: https://github.com/sulibot/onward
     githubConfigSecret: onward-runner-secret
     minRunners: 0
-    # The normal burst contract has exactly two independent profiles. Keep the
-    # ceiling aligned with useful parallelism and the shared admission quota.
+    # The test and database jobs can run together. Keep the quota aligned
+    # with this ceiling plus one pod of admission headroom.
     maxRunners: 2
     # Aggregate at metric creation time. Excluding git refs, job names, and run
     # IDs keeps series cardinality bounded without scrape-time label collapse.
@@ -109,17 +109,11 @@ spec:
                     fieldPath: status.hostIP
             resources:
               requests:
-                # Measured 24h peaks were ~3.5 CPU. Memory: onward's lint step
-                # (ESLint with typed rules, Node heap capped at 4096 MiB by the
-                # workflow) held the pod at the old 4Gi limit in 39 of 44 runs
-                # measured on 2026-11-16/17; over it, the pod swapped and lint
-                # went from about 4 to 10-20 minutes. 6Gi leaves the heap cap
-                # plus the rest of the job under the limit. Request equals limit
-                # so the scheduler accounts for all of it instead of packing two
-                # memory-heavy runners onto one 16 GB worker.
-                # Requests must be honest enough for safe scheduler bin-packing.
+                # The old typed lint job is gone. A 6Gi request left every
+                # worker ineligible. Reserve 2Gi for current checks and keep
+                # the 6Gi ceiling for peaks missed between scrapes.
                 cpu: "1"
-                memory: 6Gi
+                memory: 2Gi
               limits:
                 cpu: "4"
                 memory: 6Gi

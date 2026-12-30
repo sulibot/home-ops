@@ -112,8 +112,13 @@ JSON result. It avoids Docker-in-LXC, privileged LXC features, and persistent
 test databases on the coordinator.
 
 The `onward-runner` scale set has zero idle pods and at most two concurrent
-runners. Each job requests 1 CPU/3 GiB, receives a 4-core/4-GiB ceiling, and an ephemeral 25-GiB RBD
-workspace. It is intentionally limited to DB-free fast and security profiles.
+runners. Each job requests 1 CPU and 2 GiB, with a ceiling of 4 CPU and 6 GiB
+and an ephemeral 25 GiB RBD workspace. The verification lane runs checks
+including the web build and the in-process PGlite database rehearsal. Staging
+and browser jobs use separate runners. If jobs stay queued, check pending
+pod events and the unreserved memory on each eligible worker. Compare the
+request with recent working sets before resizing. Keep the verification
+quota at three requests for two concurrent jobs plus admission headroom.
 Before Flux enables the scale set, confirm that the existing `actions-runner`
 GitHub App installation includes the private `sulibot/onward` repository.
 
