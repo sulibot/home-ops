@@ -31,7 +31,7 @@ spec:
           app:
             image:
               repository: ghcr.io/openhands/agent-canvas
-              tag: 1.41.0@sha256:dcae97b63c9845fd1d4313857af6b10fb5888324a154238c4795ef86233d227c
+              tag: 1.60.1@sha256:c11e9c29b6cd1a0340866a0f561f1d591edd4948da895e1d7871fc38ef901e82
             env:
               TZ: America/Los_Angeles
               # LiteLLM provider/model string; talks directly to the Anthropic API using LLM_API_KEY below.
